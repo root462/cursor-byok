@@ -765,6 +765,15 @@ async fn tool_call_with_empty_arguments_does_not_fail_the_run() {
 
 #[tokio::test]
 async fn injected_user_context_restarts_only_the_active_model_cycle() {
+    assert_injected_user_context("injected-user").await;
+}
+
+#[tokio::test]
+async fn idless_injected_user_context_reports_a_synthetic_message_id_and_continues() {
+    assert_injected_user_context("").await;
+}
+
+async fn assert_injected_user_context(message_id: &str) {
     let (_directory, store) = fixtures::temp_store().await;
     let provider = fake_provider::FakeProvider::default();
     provider.push_pending();
@@ -814,7 +823,11 @@ async fn injected_user_context_restarts_only_the_active_model_cycle() {
     handle
         .command(TransportCommand::Append {
             seqno: append_seqno,
-            message: Box::new(runtime_injection()),
+            message: Box::new(runtime_injection_with_message_id(
+                "injection-1",
+                "inject-request",
+                message_id,
+            )),
         })
         .await
         .unwrap();
@@ -850,7 +863,16 @@ async fn injected_user_context_restarts_only_the_active_model_cycle() {
                 }
                 Some(pb::interaction_update::Message::UserMessageAppended(update)) => {
                     let user = update.user_message.expect("appended user message");
-                    assert_eq!(user.message_id, "injected-user");
+                    if message_id.is_empty() {
+                        assert!(
+                            user.message_id.starts_with("synthetic:")
+                                && user.message_id.len() > "synthetic:".len(),
+                            "Cursor must receive a derived message ID, got {:?}",
+                            user.message_id
+                        );
+                    } else {
+                        assert_eq!(user.message_id, message_id);
+                    }
                     assert_eq!(user.text, "injected follow-up");
                     protocol_events.push("user_message_appended");
                 }
@@ -1942,11 +1964,15 @@ fn runtime_user_message() -> pb::AgentClientMessage {
     }
 }
 
-fn runtime_injection() -> pb::AgentClientMessage {
-    runtime_injection_for("injection-1", "inject-request")
+fn runtime_injection_for(injection_id: &str, expected_run_id: &str) -> pb::AgentClientMessage {
+    runtime_injection_with_message_id(injection_id, expected_run_id, "injected-user")
 }
 
-fn runtime_injection_for(injection_id: &str, expected_run_id: &str) -> pb::AgentClientMessage {
+fn runtime_injection_with_message_id(
+    injection_id: &str,
+    expected_run_id: &str,
+    message_id: &str,
+) -> pb::AgentClientMessage {
     pb::AgentClientMessage {
         message: Some(pb::agent_client_message::Message::ConversationAction(
             pb::ConversationAction {
@@ -1958,7 +1984,7 @@ fn runtime_injection_for(injection_id: &str, expected_run_id: &str) -> pb::Agent
                             pb::UserContextInjection {
                                 user_message: Some(pb::UserMessage {
                                     text: "injected follow-up".into(),
-                                    message_id: "injected-user".into(),
+                                    message_id: message_id.into(),
                                     ..Default::default()
                                 }),
                                 request_context: Some(Default::default()),

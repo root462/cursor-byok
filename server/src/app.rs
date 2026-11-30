@@ -26,6 +26,7 @@ pub struct App {
     registry: TransportRegistry,
     harness: CursorHarness,
     control: control::ControlService,
+    remote: Option<crate::remote::RemoteControl>,
     service_addr: crate::local_app::ServiceAddr,
     store: Store,
 }
@@ -73,6 +74,13 @@ impl App {
             plugins.clone(),
             crate::config::managed_data_dir()?.join("rules"),
         );
+        let remote = config.listen_addr.ip().is_loopback().then(|| {
+            crate::remote::RemoteControl::new(
+                store.clone(),
+                plugins.clone(),
+                registry.message_modes().clone(),
+            )
+        });
         let service_addr = crate::local_app::ServiceAddr::default();
         let control = control::ControlService::new(
             store.clone(),
@@ -84,7 +92,10 @@ impl App {
             registry.runtime_compatibility().clone(),
         )?;
         let harness = control.cursor_harness().clone();
-        let mut router = api::router(registry.clone(), clients)?.merge(byok);
+        let mut router = api::router(registry.clone(), clients, remote.as_ref())?.merge(byok);
+        if let Some(remote) = &remote {
+            router = router.merge(control::remote::router(remote.clone()));
+        }
         router = match &config.console {
             Some(ConsoleSource::Directory(directory)) => {
                 router.merge(control::web_router(control.clone(), directory))
@@ -99,6 +110,7 @@ impl App {
             registry,
             harness,
             control,
+            remote,
             service_addr,
             store,
             config,
@@ -147,6 +159,22 @@ impl App {
 
     pub async fn serve_on(self, listener: TcpListener, shutdown: CancellationToken) -> Result<()> {
         let address = listener.local_addr()?;
+        let remote = self.remote;
+        if remote.is_some() && !address.ip().is_loopback() {
+            return Err(crate::Error::Config(
+                "remote control requires a loopback management listener".into(),
+            ));
+        }
+        let restore = tokio::spawn({
+            let remote = remote.clone();
+            async move {
+                if let Some(remote) = remote {
+                    if let Err(error) = remote.restore().await {
+                        tracing::warn!(%error, "failed to restore remote control");
+                    }
+                }
+            }
+        });
         self.registry.web_cache().set_service_addr(address);
         self.harness.set_backend_addr(address);
         tracing::info!(%address, "cursor server listening");
@@ -160,22 +188,24 @@ impl App {
             .into_future();
         tokio::pin!(server);
 
-        tokio::select! {
-            result = &mut server => {
-                if let Err(error) = harness.disable().await {
-                    tracing::warn!(%error, "failed to disable Cursor harness after server stop");
-                }
-                result?
-            },
-            () = shutdown.cancelled() => {
-                if let Err(error) = harness.disable().await {
-                    tracing::warn!(%error, "failed to disable Cursor harness during shutdown");
-                }
-                registry.shutdown().await;
-                match tokio::time::timeout(Duration::from_secs(10), &mut server).await {
-                    Ok(result) => result?,
-                    Err(_) => tracing::warn!("graceful shutdown timed out; forcing server close"),
-                }
+        let (result, stopping) = tokio::select! {
+            result = &mut server => (result, false),
+            () = shutdown.cancelled() => (Ok(()), true),
+        };
+        restore.abort();
+        let _ = restore.await;
+        if let Some(remote) = &remote {
+            remote.shutdown().await;
+        }
+        if let Err(error) = harness.disable().await {
+            tracing::warn!(%error, "failed to disable Cursor harness during shutdown");
+        }
+        result?;
+        if stopping {
+            registry.shutdown().await;
+            match tokio::time::timeout(Duration::from_secs(10), &mut server).await {
+                Ok(result) => result?,
+                Err(_) => tracing::warn!("graceful shutdown timed out; forcing server close"),
             }
         }
         Ok(())

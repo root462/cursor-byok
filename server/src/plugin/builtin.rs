@@ -168,7 +168,6 @@ const ANTIGRAVITY_AUTH: &[(&str, &str)] = &[
     ),
 ];
 
-#[allow(dead_code)]
 const ZCODE_AUTH: &[(&str, &str)] = &[
     (
         "plugin.json",
@@ -330,7 +329,7 @@ const PLUGINS: &[(&str, &[(&str, &str)])] = &[
     ("codex-auth", CODEX_AUTH),
     ("grok-auth", GROK_AUTH),
     ("antigravity-auth", ANTIGRAVITY_AUTH),
-    // ("zcode-auth", ZCODE_AUTH),
+    ("zcode-auth", ZCODE_AUTH),
     ("zed-auth", ZED_AUTH),
     // ("opencode-auth", OPENCODE_AUTH),
 ];
@@ -437,6 +436,8 @@ mod tests {
             .path()
             .join("antigravity-auth/assets/antigravity.svg")
             .is_file());
+        assert!(root.path().join("zcode-auth/plugin.json").is_file());
+        assert!(root.path().join("zcode-auth/headers.ts").is_file());
         assert!(root.path().join("zed-auth/assets/zed.svg").is_file());
         assert!(root.path().join("zed-auth/main.ts").is_file());
 

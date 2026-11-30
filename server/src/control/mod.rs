@@ -7,6 +7,7 @@ mod harness;
 mod models;
 mod overview;
 mod plugins;
+pub(crate) mod remote;
 mod service;
 mod settings;
 

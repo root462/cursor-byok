@@ -26,7 +26,7 @@ use crate::{
     Result,
 };
 
-use super::{OutputHub, TransportHandle};
+use super::{MessageModes, OutputHub, TransportHandle};
 
 #[derive(Clone)]
 pub struct TransportRegistry {
@@ -38,6 +38,7 @@ struct RegistryInner {
     next_local_generation: AtomicU64,
     upstream: Mutex<HashMap<String, u64>>,
     route_changed: Notify,
+    message_modes: MessageModes,
     runtime_rejections: Mutex<HashMap<String, Instant>>,
     runtime_compatibility: RuntimeCompatibility,
     store: Store,
@@ -141,6 +142,7 @@ impl TransportRegistry {
                 next_local_generation: AtomicU64::new(1),
                 upstream: Mutex::new(HashMap::new()),
                 route_changed: Notify::new(),
+                message_modes: MessageModes::default(),
                 runtime_rejections: Mutex::new(HashMap::new()),
                 runtime_compatibility: RuntimeCompatibility::default(),
                 traces: CursorTraceService::new(store.clone()),
@@ -156,6 +158,10 @@ impl TransportRegistry {
                 plugins,
             }),
         }
+    }
+
+    pub(crate) fn message_modes(&self) -> &MessageModes {
+        &self.inner.message_modes
     }
 
     pub fn runtime_compatibility(&self) -> &RuntimeCompatibility {

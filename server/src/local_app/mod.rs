@@ -1,5 +1,5 @@
 //! Exposes the local desktop application integration.
-mod account;
+pub(crate) mod account;
 mod app_info;
 mod ca;
 mod client_app_info;

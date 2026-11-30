@@ -14,8 +14,6 @@ import styles from "./PluginManagementPage.module.scss";
 
 const HIDDEN_PLUGIN_IDS = new Set([
   "dev.cursorbyok.plugins.opencode-auth",
-  "dev.cursorbyok.plugins.zcode",
-  "dev.cursorbyok.plugins.zcode-auth",
 ]);
 
 export function PluginManagementPage() {

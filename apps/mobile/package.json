@@ -1,0 +1,11 @@
+{
+  "name": "cursor-byok-mobile",
+  "private": true,
+  "scripts": {
+    "tauri": "tauri",
+    "android:build": "tauri android init --ci && tauri icon src-tauri/icons/cnod.svg && node scripts/android.mjs && tauri android build --ci --apk --target aarch64"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "~2.11.4"
+  }
+}

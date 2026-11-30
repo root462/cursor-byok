@@ -7,6 +7,7 @@ import { CursorAppCard } from "./CursorAppCard";
 import { ClientAppCard } from "./ClientAppCard";
 import { ExternalApiSettingsCard } from "./ExternalApiSettingsCard";
 import { PricingSettingsCard } from "./PricingSettingsCard";
+import { RemoteControlCard } from "./RemoteControlCard";
 import { ProxySettingsCard } from "./ProxySettingsCard";
 import { TabSettingsCard } from "./TabSettingsCard";
 import { Button } from "../../shared/ui/Button";
@@ -293,6 +294,7 @@ export function SettingsPage() {
       )}
       {category === "features" && (
         <>
+          <RemoteControlCard />
           <CommitSettingsCard />
           <PricingSettingsCard />
         </>

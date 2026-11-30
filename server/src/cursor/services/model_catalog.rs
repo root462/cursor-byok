@@ -220,7 +220,7 @@ const CONTEXTS: [(&str, &str); 5] = [
     ("800k", "800K"),
     ("1m", "1M"),
 ];
-const EFFORTS: [(&str, &str); 5] = [
+pub(crate) const EFFORTS: [(&str, &str); 5] = [
     ("low", "Low"),
     ("medium", "Medium"),
     ("high", "High"),
@@ -229,7 +229,7 @@ const EFFORTS: [(&str, &str); 5] = [
 ];
 const DEFAULT_CONTEXT: &str = "200k";
 
-fn context_options(context_window_tokens: Option<u64>) -> Vec<(String, String)> {
+pub(crate) fn context_options(context_window_tokens: Option<u64>) -> Vec<(String, String)> {
     let mut contexts = CONTEXTS
         .into_iter()
         .map(|(value, display_name)| (value.to_owned(), display_name.to_owned()))

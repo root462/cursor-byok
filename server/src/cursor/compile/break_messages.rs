@@ -95,15 +95,14 @@ pub(crate) async fn compile_injection(
     let event_id = format!("inject-context:{}", injection.injection_id);
     match injection.payload.as_ref() {
         Some(pb::inject_context_action::Payload::UserContext(context)) => {
-            let mut user = context.user_message.clone().ok_or_else(|| {
+            let user = context.user_message.as_ref().ok_or_else(|| {
                 Error::Protocol("InjectContextAction UserContext has no UserMessage".into())
             })?;
-            ensure_message_id(&mut user);
             let empty_context = pb::RequestContext::default();
             compile(
                 event_id,
                 super::run::mode_from_proto(mode)?,
-                &user,
+                user,
                 context.request_context.as_ref().unwrap_or(&empty_context),
                 "",
                 compiler,

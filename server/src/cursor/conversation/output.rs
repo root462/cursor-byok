@@ -871,7 +871,7 @@ impl ConversationOutput {
 
     async fn forward_injection(
         &mut self,
-        action: pb::InjectContextAction,
+        mut action: pb::InjectContextAction,
         active_round: Option<&ToolRoundId>,
         active_tool_calls: &HashSet<String>,
         completions: &HashMap<String, ToolCompletion>,
@@ -898,8 +898,11 @@ impl ConversationOutput {
             self.injection_ids.insert(action.injection_id);
             return Ok(());
         }
-        let user_message = match action.payload.as_ref() {
+        let user_message = match action.payload.as_mut() {
             Some(pb::inject_context_action::Payload::UserContext(context)) => {
+                if let Some(user) = context.user_message.as_mut() {
+                    ensure_message_id(user);
+                }
                 context.user_message.clone()
             }
             _ => None,

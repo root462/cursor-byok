@@ -4,7 +4,10 @@ mod handle;
 mod inbox;
 mod lifecycle;
 mod output;
+mod message_modes;
 mod registry;
+
+pub(crate) use message_modes::MessageModes;
 
 pub use handle::*;
 pub use inbox::*;

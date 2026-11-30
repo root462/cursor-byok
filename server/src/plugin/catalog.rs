@@ -16,10 +16,7 @@ use crate::{config, Error, Result};
 
 const MANIFEST_FILE_NAME: &str = "plugin.json";
 const MAX_ICON_BYTES: u64 = 1024 * 1024;
-const HIDDEN_PLUGIN_IDS: &[&str] = &[
-    "dev.cursorbyok.plugins.zcode",
-    "dev.cursorbyok.plugins.opencode-auth",
-];
+const HIDDEN_PLUGIN_IDS: &[&str] = &["dev.cursorbyok.plugins.opencode-auth"];
 
 #[derive(Clone)]
 pub struct PluginCatalog {
@@ -352,6 +349,10 @@ mod tests {
             definition_loader: PluginDefinitionLoader::for_test(sdk.path()).unwrap(),
             app_version: env!("CARGO_PKG_VERSION").into(),
         };
-        assert!(!catalog.manifests().is_empty());
+        let manifests = catalog.manifests();
+        assert!(!manifests.is_empty());
+        assert!(manifests
+            .iter()
+            .any(|(manifest, _)| manifest.id == "dev.cursorbyok.plugins.zcode"));
     }
 }

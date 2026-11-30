@@ -27,6 +27,19 @@ impl Store {
         }))
     }
 
+    pub(crate) async fn last_model(
+        &self,
+        conversation_id: &ConversationId,
+    ) -> Result<Option<(String, String)>> {
+        Ok(sqlx::query_as(
+            "SELECT model_id, display_name FROM llm_calls WHERE conversation_id = ?
+             ORDER BY created_at_ms DESC, rowid DESC LIMIT 1",
+        )
+        .bind(conversation_id.as_str())
+        .fetch_optional(&self.pool)
+        .await?)
+    }
+
     pub(crate) async fn ensure_conversation_tx(
         tx: &mut Transaction<'_, Sqlite>,
         conversation_id: &ConversationId,

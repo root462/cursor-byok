@@ -39,10 +39,10 @@ export function CursorModelTestResult({ state, note, testing = false, compact = 
 
   const success = state.status === "success";
   const summary = success
-    ? t("速度：{speed} tokens/s", { speed: formatSpeed(state.result.tokens_per_second) })
+    ? t("速度：{speed} t/s", { speed: formatSpeed(state.result.tokens_per_second) })
     : t("错误：{error}", { error: state.error });
   const detail = success
-    ? t("速度 {speed} tokens/s · 首字 {firstText} ms · 总耗时 {duration} ms · 输出 {tokens} tokens{estimated} · 返回：{output}", {
+    ? t("速度 {speed} t/s · 首字 {firstText} ms · 总耗时 {duration} ms · 输出 {tokens} tokens{estimated} · 返回：{output}", {
       speed: formatSpeed(state.result.tokens_per_second),
       firstText: state.result.first_valid_response_ms ?? "--",
       duration: state.result.duration_ms,
@@ -55,7 +55,7 @@ export function CursorModelTestResult({ state, note, testing = false, compact = 
   if (compact) {
     return <TooltipTrigger label={detail}>
       <span className={`${styles.compact} ${success ? styles.success : styles.error}`}>
-        {success ? `${formatSpeed(state.result.tokens_per_second)} tokens/s` : t("测试失败")}
+        {success ? `${formatSpeed(state.result.tokens_per_second)} t/s` : t("测试失败")}
         <Icon icon={informationOutlineIcon} size="1em" />
       </span>
     </TooltipTrigger>;

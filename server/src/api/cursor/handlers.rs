@@ -282,7 +282,7 @@ async fn bidi_handler(
 ) -> Result<Response<Body>> {
     let (parts, body) = buffered(request).await?;
     let request: ai::BidiAppendRequest = connect::decode_unary(&body)?;
-    let decoded = match bidi::decode(&request) {
+    let mut decoded = match bidi::decode(&request) {
         Ok(decoded) => decoded,
         Err(crate::Error::CursorRuntimeMismatch) => {
             // No payload, model credentials or conversation text enter diagnostics.
@@ -396,6 +396,7 @@ async fn bidi_handler(
             return Err(error);
         }
     };
+    registry.message_modes().fill(&mut decoded.message);
     match bidi::append(&registry, decoded, parent).await {
         Ok(_) => trace.request(
             "bidi_request",

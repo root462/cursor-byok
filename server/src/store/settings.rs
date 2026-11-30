@@ -446,7 +446,96 @@ fn read_tab_settings(value: &str) -> TabSettings {
     })
 }
 
+pub const PUBLIC_RELAY_URL: &str = "https://relay-hk1.baocode.dev";
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+pub struct RelaySettings {
+    pub address: String,
+    pub token: String,
+}
+
+impl Default for RelaySettings {
+    fn default() -> Self {
+        Self { address: PUBLIC_RELAY_URL.into(), token: String::new() }
+    }
+}
+
+impl RelaySettings {
+    pub(crate) fn trimmed(self) -> Self {
+        Self { address: self.address.trim().into(), token: self.token.trim().into() }
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+pub(crate) struct RemoteIdentity {
+    pub key: [u8; 32],
+    pub port: u16,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+pub(crate) struct RemoteDevice {
+    pub id: String,
+    pub name: String,
+    pub paired_at_ms: i64,
+    pub token_hash: [u8; 32],
+    pub device_id: Option<String>,
+}
+
 impl Store {
+    pub(crate) async fn relay_settings(&self) -> Result<RelaySettings> {
+        Ok(self.remote_setting("remote_relay").await?.unwrap_or_default())
+    }
+
+    pub(crate) async fn set_relay_settings(&self, settings: &RelaySettings) -> Result<()> {
+        self.set_remote_setting("remote_relay", settings).await
+    }
+
+    pub(crate) async fn remote_enabled(&self) -> Result<bool> {
+        Ok(self.remote_setting("remote_enabled").await?.unwrap_or_default())
+    }
+
+    pub(crate) async fn set_remote_enabled(&self, enabled: bool) -> Result<()> {
+        self.set_remote_setting("remote_enabled", &enabled).await
+    }
+
+    pub(crate) async fn remote_identity(&self) -> Result<Option<RemoteIdentity>> {
+        self.remote_setting("remote_identity").await
+    }
+
+    pub(crate) async fn set_remote_identity(&self, identity: &RemoteIdentity) -> Result<()> {
+        self.set_remote_setting("remote_identity", identity).await
+    }
+
+    pub(crate) async fn remote_devices(&self) -> Result<Vec<RemoteDevice>> {
+        Ok(self.remote_setting("remote_devices").await?.unwrap_or_default())
+    }
+
+    pub(crate) async fn set_remote_devices(&self, devices: &[RemoteDevice]) -> Result<()> {
+        self.set_remote_setting("remote_devices", devices).await
+    }
+
+    async fn remote_setting<T: serde::de::DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
+        let value = sqlx::query_scalar::<_, String>(
+            "SELECT value_json FROM service_settings WHERE setting_key = ?",
+        )
+        .bind(key)
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(value.as_deref().map(serde_json::from_str).transpose()?)
+    }
+
+    async fn set_remote_setting(&self, key: &str, value: &(impl Serialize + ?Sized)) -> Result<()> {
+        let value = serde_json::to_string(value)?;
+        let _write = self.writes.lock().await;
+        sqlx::query("INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms")
+            .bind(key)
+            .bind(value)
+            .bind(now_ms())
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
     pub async fn external_api_settings(&self) -> Result<ExternalApiSettings> {
         let value = sqlx::query_scalar::<_, String>(
             "SELECT value_json FROM service_settings WHERE setting_key = ?",

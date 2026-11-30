@@ -21,7 +21,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 86,
+          "line": 87,
           "column": 5
         }
       ]
@@ -176,7 +176,7 @@
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 151,
+          "line": 152,
           "column": 80
         },
         {
@@ -230,6 +230,18 @@
         }
       ]
     },
+    "064d5346ac53f298": {
+      "source": "在 Cursor BYOK App 里扫码。10 分钟内有效，只能配对一台手机；拿到它的人可以操作你的 Cursor，不要转发。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 76,
+          "column": 84
+        }
+      ]
+    },
     "06619f339fa0ab46": {
       "source": "正在准备插件运行时",
       "kind": "text",
@@ -237,7 +249,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 320,
+          "line": 318,
           "column": 21
         }
       ]
@@ -292,7 +304,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 98,
+          "line": 99,
           "column": 5
         }
       ]
@@ -306,7 +318,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 95,
+          "line": 96,
           "column": 5
         }
       ]
@@ -374,7 +386,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 228,
+          "line": 226,
           "column": 12
         }
       ]
@@ -386,7 +398,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 138,
+          "line": 139,
           "column": 29
         }
       ]
@@ -405,18 +417,6 @@
           "file": "features/models/CursorModelEditor.tsx",
           "line": 334,
           "column": 16
-        }
-      ]
-    },
-    "092b520558eff5f2": {
-      "source": "未测试",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/CursorModelTestResult.tsx",
-          "line": 24,
-          "column": 112
         }
       ]
     },
@@ -461,6 +461,18 @@
         }
       ]
     },
+    "09a25f2b0f91bd8e": {
+      "source": "手机遥控",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 60,
+          "column": 29
+        }
+      ]
+    },
     "09ebc2643631ba25": {
       "source": "价值估算",
       "kind": "text",
@@ -468,7 +480,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 150,
+          "line": 163,
           "column": 40
         }
       ]
@@ -615,7 +627,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 98,
+          "line": 99,
           "column": 38
         }
       ]
@@ -661,7 +673,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 241,
+          "line": 242,
           "column": 24
         }
       ]
@@ -678,6 +690,23 @@
           "file": "features/models/LegacyModelImport.tsx",
           "line": 42,
           "column": 11
+        }
+      ]
+    },
+    "0e69b9774b0e5f77": {
+      "source": "开启手机遥控",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 64,
+          "column": 20
+        },
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 67,
+          "column": 24
         }
       ]
     },
@@ -746,13 +775,8 @@
       "refs": [
         {
           "file": "features/models/CursorModelTestResult.tsx",
-          "line": 20,
-          "column": 66
-        },
-        {
-          "file": "features/models/CursorModelTestResult.tsx",
-          "line": 21,
-          "column": 95
+          "line": 25,
+          "column": 41
         }
       ]
     },
@@ -787,7 +811,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 140,
+          "line": 141,
           "column": 30
         }
       ]
@@ -799,7 +823,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 143,
+          "line": 150,
           "column": 40
         }
       ]
@@ -879,7 +903,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 129,
+          "line": 130,
           "column": 40
         }
       ]
@@ -891,7 +915,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 103,
+          "line": 104,
           "column": 5
         }
       ]
@@ -1008,7 +1032,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 85,
+          "line": 86,
           "column": 5
         }
       ]
@@ -1032,7 +1056,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 130,
+          "line": 128,
           "column": 16
         }
       ]
@@ -1047,7 +1071,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 114,
+          "line": 115,
           "column": 5
         }
       ]
@@ -1064,7 +1088,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 324,
+          "line": 330,
           "column": 31
         }
       ]
@@ -1113,7 +1137,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 164,
+          "line": 162,
           "column": 23
         }
       ]
@@ -1212,7 +1236,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 245,
+          "line": 246,
           "column": 129
         }
       ]
@@ -1238,7 +1262,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 93,
+          "line": 94,
           "column": 5
         }
       ]
@@ -1250,17 +1274,17 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 68,
+          "line": 69,
           "column": 42
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 156,
+          "line": 157,
           "column": 20
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 183,
+          "line": 184,
           "column": 56
         }
       ]
@@ -1272,7 +1296,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 76,
+          "line": 77,
           "column": 5
         }
       ]
@@ -1407,7 +1431,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 141,
+          "line": 142,
           "column": 26
         }
       ]
@@ -1419,7 +1443,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 210,
+          "line": 211,
           "column": 41
         }
       ]
@@ -1436,6 +1460,18 @@
         }
       ]
     },
+    "22bd81a0f7a133d4": {
+      "source": "配对手机",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 60,
+          "column": 170
+        }
+      ]
+    },
     "22c6b4eb4caee6ae": {
       "source": "代理设置已保存",
       "kind": "text",
@@ -1443,7 +1479,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 123,
+          "line": 124,
           "column": 15
         }
       ]
@@ -1496,7 +1532,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 318,
+          "line": 320,
           "column": 24
         }
       ]
@@ -1524,7 +1560,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 304,
+          "line": 302,
           "column": 122
         }
       ]
@@ -1677,7 +1713,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 83,
+          "line": 84,
           "column": 5
         }
       ]
@@ -1782,7 +1818,7 @@
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 284,
+          "line": 282,
           "column": 70
         },
         {
@@ -1806,13 +1842,18 @@
           "column": 66
         },
         {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 87,
+          "column": 86
+        },
+        {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 147,
+          "line": 148,
           "column": 79
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 310,
+          "line": 312,
           "column": 22
         },
         {
@@ -1846,7 +1887,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 75,
+          "line": 76,
           "column": 5
         }
       ]
@@ -2062,6 +2103,18 @@
         }
       ]
     },
+    "30b1607cf0c59c0c": {
+      "source": "配对的手机可以让 Cursor 在这台电脑上运行命令。Cursor BYOK 接管 Cursor 期间，Cursor 自带的远程控制一直由 Cursor BYOK 应答。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 89,
+          "column": 8
+        }
+      ]
+    },
     "30d666cf963079c4": {
       "source": "无法连接更新服务器，请检查网络或代理后重试",
       "kind": "text",
@@ -2198,7 +2251,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 118,
+          "line": 119,
           "column": 5
         }
       ]
@@ -2271,7 +2324,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 136,
+          "line": 143,
           "column": 46
         }
       ]
@@ -2283,7 +2336,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 320,
+          "line": 322,
           "column": 42
         }
       ]
@@ -2295,7 +2348,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 252,
+          "line": 250,
           "column": 32
         }
       ]
@@ -2387,7 +2440,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 252,
+          "line": 253,
           "column": 12
         }
       ]
@@ -2528,12 +2581,12 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 202,
+          "line": 203,
           "column": 20
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 208,
+          "line": 209,
           "column": 24
         }
       ]
@@ -2603,13 +2656,18 @@
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 284,
+          "line": 282,
           "column": 80
         },
         {
           "file": "features/plugins/PluginResourcePanels.tsx",
           "line": 876,
           "column": 82
+        },
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 129,
+          "column": 34
         },
         {
           "file": "features/settings/VersionHistoryModal.tsx",
@@ -2625,7 +2683,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 119,
+          "line": 117,
           "column": 68
         }
       ]
@@ -2637,7 +2695,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 131,
+          "line": 132,
           "column": 66
         }
       ]
@@ -2661,8 +2719,20 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 137,
+          "line": 138,
           "column": 29
+        }
+      ]
+    },
+    "413068f0bf1ee31d": {
+      "source": "手机和电脑不在同一网络时，由 BaoCode 的公共中继转发，它读不到对话内容。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 114,
+          "column": 13
         }
       ]
     },
@@ -2818,7 +2888,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 599,
+          "line": 624,
           "column": 10
         }
       ]
@@ -2832,7 +2902,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 88,
+          "line": 89,
           "column": 5
         }
       ]
@@ -2844,7 +2914,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 709,
+          "line": 734,
           "column": 43
         }
       ]
@@ -2964,7 +3034,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 31,
+          "line": 32,
           "column": 27
         },
         {
@@ -3025,7 +3095,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 283,
+          "line": 281,
           "column": 12
         }
       ]
@@ -3061,7 +3131,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 119,
+          "line": 117,
           "column": 46
         }
       ]
@@ -3257,6 +3327,11 @@
           "file": "features/settings/ProxySettingsCard.tsx",
           "line": 46,
           "column": 166
+        },
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 128,
+          "column": 37
         }
       ]
     },
@@ -3369,17 +3444,17 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 114,
+          "line": 108,
           "column": 51
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 122,
+          "line": 116,
           "column": 51
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 130,
+          "line": 124,
           "column": 50
         }
       ]
@@ -3403,7 +3478,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 145,
+          "line": 146,
           "column": 24
         }
       ]
@@ -3591,7 +3666,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelTestResult.tsx",
-          "line": 35,
+          "line": 43,
           "column": 7
         }
       ]
@@ -3632,7 +3707,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 276,
+          "line": 274,
           "column": 7
         }
       ]
@@ -3687,7 +3762,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 123,
+          "line": 124,
           "column": 5
         }
       ]
@@ -3757,6 +3832,18 @@
         }
       ]
     },
+    "6135d4159e892541": {
+      "source": "移除",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 84,
+          "column": 86
+        }
+      ]
+    },
     "61a4c7bac12dc125": {
       "source": "异常调用：{count}",
       "kind": "template",
@@ -3766,7 +3853,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 87,
+          "line": 88,
           "column": 5
         }
       ]
@@ -3804,7 +3891,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 97,
+          "line": 98,
           "column": 5
         }
       ]
@@ -3929,7 +4016,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 703,
+          "line": 728,
           "column": 43
         }
       ]
@@ -3955,25 +4042,6 @@
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
           "line": 152,
           "column": 18
-        }
-      ]
-    },
-    "652ec5d40c29fd6a": {
-      "source": "速度 {speed} tokens/s · 首字 {firstText} ms · 总耗时 {duration} ms · 输出 {tokens} tokens{estimated} · 返回：{output}",
-      "kind": "template",
-      "placeholders": [
-        "speed",
-        "firstText",
-        "duration",
-        "tokens",
-        "estimated",
-        "output"
-      ],
-      "refs": [
-        {
-          "file": "features/models/CursorModelTestResult.tsx",
-          "line": 37,
-          "column": 7
         }
       ]
     },
@@ -4020,7 +4088,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 146,
+          "line": 159,
           "column": 46
         }
       ]
@@ -4087,7 +4155,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 98,
+          "line": 99,
           "column": 55
         }
       ]
@@ -4123,7 +4191,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 168,
+          "line": 162,
           "column": 47
         }
       ]
@@ -4275,8 +4343,25 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 153,
+          "line": 173,
           "column": 46
+        }
+      ]
+    },
+    "715ce81251a45319": {
+      "source": "中继",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 122,
+          "column": 18
+        },
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 126,
+          "column": 28
         }
       ]
     },
@@ -4321,7 +4406,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 228,
+          "line": 229,
           "column": 14
         }
       ]
@@ -4388,8 +4473,8 @@
       "refs": [
         {
           "file": "features/models/CursorModelTestResult.tsx",
-          "line": 50,
-          "column": 80
+          "line": 58,
+          "column": 75
         }
       ]
     },
@@ -4424,7 +4509,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 698,
+          "line": 723,
           "column": 43
         }
       ]
@@ -4436,7 +4521,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 127,
+          "line": 128,
           "column": 50
         }
       ]
@@ -4465,6 +4550,18 @@
         }
       ]
     },
+    "7b350e685e43e75e": {
+      "source": "浏览器用的隧道没有连上，App 不受影响。要用浏览器请重新开启。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 71,
+          "column": 59
+        }
+      ]
+    },
     "7ba2d6728fe2531b": {
       "source": "确认清理",
       "kind": "text",
@@ -4472,7 +4569,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 311,
+          "line": 313,
           "column": 23
         }
       ]
@@ -4484,7 +4581,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 319,
+          "line": 317,
           "column": 31
         }
       ]
@@ -4607,7 +4704,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 223,
+          "line": 221,
           "column": 66
         },
         {
@@ -4646,7 +4743,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 614,
+          "line": 639,
           "column": 21
         }
       ]
@@ -4658,7 +4755,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 160,
+          "line": 154,
           "column": 39
         }
       ]
@@ -4670,7 +4767,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 112,
+          "line": 110,
           "column": 25
         }
       ]
@@ -4743,7 +4840,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 304,
+          "line": 302,
           "column": 20
         }
       ]
@@ -4903,7 +5000,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 55,
+          "line": 56,
           "column": 17
         }
       ]
@@ -4927,7 +5024,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 316,
+          "line": 314,
           "column": 32
         }
       ]
@@ -5042,7 +5139,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 162,
+          "line": 156,
           "column": 29
         }
       ]
@@ -5066,6 +5163,18 @@
           "file": "features/calls/CallDetails.tsx",
           "line": 16,
           "column": 6
+        }
+      ]
+    },
+    "8da97ddda990e7c4": {
+      "source": "开启",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 87,
+          "column": 109
         }
       ]
     },
@@ -5160,7 +5269,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 239,
+          "line": 237,
           "column": 18
         }
       ]
@@ -5172,7 +5281,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 134,
+          "line": 135,
           "column": 7
         }
       ]
@@ -5213,17 +5322,17 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 114,
+          "line": 108,
           "column": 62
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 122,
+          "line": 116,
           "column": 62
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 130,
+          "line": 124,
           "column": 61
         }
       ]
@@ -5259,7 +5368,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 318,
+          "line": 316,
           "column": 31
         }
       ]
@@ -5349,7 +5458,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 110,
+          "line": 111,
           "column": 5
         }
       ]
@@ -5442,6 +5551,25 @@
           "file": "features/models/ClientSettingsPage.tsx",
           "line": 312,
           "column": 25
+        }
+      ]
+    },
+    "9a348e1147d40536": {
+      "source": "速度 {speed} t/s · 首字 {firstText} ms · 总耗时 {duration} ms · 输出 {tokens} tokens{estimated} · 返回：{output}",
+      "kind": "template",
+      "placeholders": [
+        "speed",
+        "firstText",
+        "duration",
+        "tokens",
+        "estimated",
+        "output"
+      ],
+      "refs": [
+        {
+          "file": "features/models/CursorModelTestResult.tsx",
+          "line": 45,
+          "column": 7
         }
       ]
     },
@@ -5547,6 +5675,18 @@
         }
       ]
     },
+    "9d75415fec61c71d": {
+      "source": "关掉再打开手机遥控后生效。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 123,
+          "column": 47
+        }
+      ]
+    },
     "9db205c6055bacc4": {
       "source": "插件运行时初始化失败",
       "kind": "text",
@@ -5554,12 +5694,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 105,
+          "line": 103,
           "column": 9
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 278,
+          "line": 276,
           "column": 9
         }
       ]
@@ -5623,7 +5763,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 85,
+          "line": 83,
           "column": 11
         }
       ]
@@ -5635,7 +5775,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 131,
+          "line": 129,
           "column": 14
         }
       ]
@@ -5647,7 +5787,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 317,
+          "line": 315,
           "column": 30
         }
       ]
@@ -5661,7 +5801,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 166,
+          "line": 164,
           "column": 17
         },
         {
@@ -5693,7 +5833,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 199,
+          "line": 200,
           "column": 24
         }
       ]
@@ -5729,7 +5869,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 61,
+          "line": 62,
           "column": 34
         }
       ]
@@ -5791,6 +5931,18 @@
           "file": "features/settings/CursorAppCard.tsx",
           "line": 48,
           "column": 29
+        }
+      ]
+    },
+    "a15d88d5b564acd8": {
+      "source": "中继地址",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 138,
+          "column": 25
         }
       ]
     },
@@ -5891,8 +6043,13 @@
           "column": 103
         },
         {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 144,
+          "column": 85
+        },
+        {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 148,
+          "line": 149,
           "column": 131
         },
         {
@@ -5971,6 +6128,30 @@
         }
       ]
     },
+    "a421b6c30b03e85a": {
+      "source": "用你自己的 iroh 中继转发，它读不到对话内容。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 115,
+          "column": 13
+        }
+      ]
+    },
+    "a46928d3ed8de668": {
+      "source": "不用中继，App 只能和电脑在同一网络时使用。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 116,
+          "column": 10
+        }
+      ]
+    },
     "a488e93d69cc1296": {
       "source": "来源",
       "kind": "text",
@@ -6043,7 +6224,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 266,
+          "line": 267,
           "column": 28
         }
       ]
@@ -6086,7 +6267,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 86,
+          "line": 84,
           "column": 11
         }
       ]
@@ -6137,7 +6318,7 @@
         },
         {
           "file": "features/models/CursorModelTestResult.tsx",
-          "line": 58,
+          "line": 66,
           "column": 86
         }
       ]
@@ -6218,7 +6399,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 159,
+          "line": 164,
           "column": 31
         },
         {
@@ -6319,7 +6500,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 313,
+          "line": 319,
           "column": 61
         }
       ]
@@ -6547,12 +6728,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 110,
+          "line": 108,
           "column": 7
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 307,
+          "line": 305,
           "column": 70
         }
       ]
@@ -6601,6 +6782,18 @@
         }
       ]
     },
+    "b47e996ce4665762": {
+      "source": "没有找到 cloudflared，只能用 App 连接。要用浏览器请先安装。macOS：brew install cloudflared",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 70,
+          "column": 75
+        }
+      ]
+    },
     "b4c9e08870d41aa2": {
       "source": "需要先初始化插件运行时",
       "kind": "text",
@@ -6608,7 +6801,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 108,
+          "line": 106,
           "column": 11
         }
       ]
@@ -6622,7 +6815,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 94,
+          "line": 95,
           "column": 5
         }
       ]
@@ -6688,6 +6881,18 @@
         }
       ]
     },
+    "b59454f2d9778281": {
+      "source": "用手机 App 或浏览器查看 Cursor 对话、发消息、批准操作和回答提问。App 的配对长期有效，重新开启不用再配；浏览器的地址每次都会变，要重新配对。不用的手机在下面移除。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 65,
+          "column": 19
+        }
+      ]
+    },
     "b65933d52852f81c": {
       "source": "检查本机安装和接管配置状态。",
       "kind": "text",
@@ -6719,7 +6924,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 131,
+          "line": 132,
           "column": 45
         }
       ]
@@ -6733,7 +6938,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 96,
+          "line": 97,
           "column": 5
         }
       ]
@@ -6745,7 +6950,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 244,
+          "line": 245,
           "column": 20
         }
       ]
@@ -6757,7 +6962,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelTestResult.tsx",
-          "line": 42,
+          "line": 50,
           "column": 50
         }
       ]
@@ -6920,6 +7125,18 @@
         }
       ]
     },
+    "bb2f248839c6f64b": {
+      "source": "还没有连上 Cursor。在 Cursor 里打开 Agents Window，可以最小化，不要关闭；还连不上就重启一次 Cursor。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 73,
+          "column": 10
+        }
+      ]
+    },
     "bb4e1ee4a6ae46df": {
       "source": "调用记录 {calls} 条 · 追踪记录 {traces} 条",
       "kind": "template",
@@ -6930,7 +7147,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 245,
+          "line": 246,
           "column": 29
         }
       ]
@@ -6954,7 +7171,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 119,
+          "line": 117,
           "column": 83
         }
       ]
@@ -7024,6 +7241,20 @@
         }
       ]
     },
+    "bf6ff61ebd989936": {
+      "source": "速度：{speed} t/s",
+      "kind": "template",
+      "placeholders": [
+        "speed"
+      ],
+      "refs": [
+        {
+          "file": "features/models/CursorModelTestResult.tsx",
+          "line": 42,
+          "column": 7
+        }
+      ]
+    },
     "bfc01caf9fe0c841": {
       "source": "缓存命中率 {rate}",
       "kind": "template",
@@ -7033,7 +7264,7 @@
       "refs": [
         {
           "file": "features/home/metrics/CacheHitRateChart.tsx",
-          "line": 58,
+          "line": 59,
           "column": 62
         }
       ]
@@ -7055,7 +7286,7 @@
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 284,
+          "line": 282,
           "column": 45
         }
       ]
@@ -7122,7 +7353,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 107,
+          "line": 105,
           "column": 11
         }
       ]
@@ -7193,6 +7424,18 @@
           "file": "features/models/CursorModelEditor.tsx",
           "line": 350,
           "column": 7
+        }
+      ]
+    },
+    "c7060386d549f924": {
+      "source": "中继令牌",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 141,
+          "column": 25
         }
       ]
     },
@@ -7309,7 +7552,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 104,
+          "line": 105,
           "column": 5
         }
       ]
@@ -7343,7 +7586,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 113,
+          "line": 111,
           "column": 9
         }
       ]
@@ -7357,6 +7600,18 @@
           "file": "features/settings/VersionHistoryModal.tsx",
           "line": 100,
           "column": 20
+        }
+      ]
+    },
+    "cd438b6e6a8d2cec": {
+      "source": "默认（BaoCode）",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 127,
+          "column": 37
         }
       ]
     },
@@ -7422,12 +7677,12 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 226,
+          "line": 227,
           "column": 20
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 232,
+          "line": 233,
           "column": 18
         }
       ]
@@ -7439,7 +7694,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 170,
+          "line": 171,
           "column": 19
         }
       ]
@@ -7501,7 +7756,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 133,
+          "line": 134,
           "column": 7
         }
       ]
@@ -7530,7 +7785,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 195,
+          "line": 193,
           "column": 20
         }
       ]
@@ -7659,6 +7914,18 @@
         }
       ]
     },
+    "d54937d86cc61438": {
+      "source": "配对方式",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 75,
+          "column": 36
+        }
+      ]
+    },
     "d58c88688e1a949d": {
       "source": "常用预设",
       "kind": "text",
@@ -7700,6 +7967,18 @@
         }
       ]
     },
+    "d63e37a39886fa56": {
+      "source": "要开启手机遥控吗？",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 87,
+          "column": 45
+        }
+      ]
+    },
     "d6b1f203680f5496": {
       "source": "留空使用 adaptive thinking",
       "kind": "text",
@@ -7733,7 +8012,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 308,
+          "line": 306,
           "column": 44
         }
       ]
@@ -7788,7 +8067,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 289,
+          "line": 295,
           "column": 74
         }
       ]
@@ -7858,12 +8137,12 @@
         },
         {
           "file": "features/models/CursorModelTestResult.tsx",
-          "line": 28,
+          "line": 36,
           "column": 63
         },
         {
           "file": "features/models/CursorModelTestResult.tsx",
-          "line": 29,
+          "line": 37,
           "column": 92
         },
         {
@@ -7940,7 +8219,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 223,
+          "line": 221,
           "column": 25
         },
         {
@@ -7969,7 +8248,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 91,
+          "line": 92,
           "column": 5
         }
       ]
@@ -8017,7 +8296,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 166,
+          "line": 160,
           "column": 29
         }
       ]
@@ -8063,7 +8342,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 333,
+          "line": 335,
           "column": 68
         }
       ]
@@ -8138,20 +8417,6 @@
         }
       ]
     },
-    "e0fae77446a389a3": {
-      "source": "速度：{speed} tokens/s",
-      "kind": "template",
-      "placeholders": [
-        "speed"
-      ],
-      "refs": [
-        {
-          "file": "features/models/CursorModelTestResult.tsx",
-          "line": 34,
-          "column": 7
-        }
-      ]
-    },
     "e14115de7f7c5795": {
       "source": "过去一年的 Token 用量",
       "kind": "text",
@@ -8205,6 +8470,18 @@
         }
       ]
     },
+    "e19c3b9e266c69c9": {
+      "source": "浏览器",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 77,
+          "column": 51
+        }
+      ]
+    },
     "e231f1f3428d1c93": {
       "source": "正在申请授权码…",
       "kind": "text",
@@ -8238,7 +8515,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelTestResult.tsx",
-          "line": 45,
+          "line": 53,
           "column": 7
         }
       ]
@@ -8250,7 +8527,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 161,
+          "line": 155,
           "column": 44
         }
       ]
@@ -8291,7 +8568,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 133,
+          "line": 134,
           "column": 40
         }
       ]
@@ -8373,7 +8650,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 74,
+          "line": 75,
           "column": 17
         }
       ]
@@ -8385,7 +8662,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 223,
+          "line": 221,
           "column": 55
         },
         {
@@ -8508,6 +8785,18 @@
         }
       ]
     },
+    "e9f55d147c08906a": {
+      "source": "用手机相机扫码。10 分钟内有效，只能配对一台手机；拿到它的人可以操作你的 Cursor，不要转发。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 77,
+          "column": 106
+        }
+      ]
+    },
     "ea26b760e930a7ca": {
       "source": "调用观测",
       "kind": "text",
@@ -8515,7 +8804,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 223,
+          "line": 224,
           "column": 24
         }
       ]
@@ -8585,7 +8874,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 246,
+          "line": 244,
           "column": 20
         }
       ]
@@ -8686,7 +8975,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 189,
+          "line": 190,
           "column": 14
         }
       ]
@@ -8892,7 +9181,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 185,
+          "line": 183,
           "column": 32
         }
       ]
@@ -8904,7 +9193,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 324,
+          "line": 330,
           "column": 43
         }
       ]
@@ -8928,7 +9217,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 167,
+          "line": 161,
           "column": 46
         }
       ]
@@ -8942,7 +9231,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 203,
+          "line": 204,
           "column": 19
         }
       ]
@@ -9040,7 +9329,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 157,
+          "line": 158,
           "column": 19
         }
       ]
@@ -9052,7 +9341,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 89,
+          "line": 87,
           "column": 20
         },
         {
@@ -9069,7 +9358,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 293,
+          "line": 291,
           "column": 23
         }
       ]
@@ -9081,7 +9370,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 139,
+          "line": 140,
           "column": 25
         }
       ]
@@ -9110,7 +9399,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 119,
+          "line": 117,
           "column": 19
         },
         {
@@ -9147,7 +9436,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 106,
+          "line": 107,
           "column": 5
         }
       ]
@@ -9171,12 +9460,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 103,
+          "line": 101,
           "column": 7
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 315,
+          "line": 313,
           "column": 29
         }
       ]
@@ -9191,7 +9480,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 77,
+          "line": 78,
           "column": 5
         }
       ]
@@ -9220,6 +9509,18 @@
         }
       ]
     },
+    "fcda50a2f6fb5174": {
+      "source": "配对二维码",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/RemoteControlCard.tsx",
+          "line": 151,
+          "column": 72
+        }
+      ]
+    },
     "fd415f8e0097c832": {
       "source": "缓存读写已计入提示词侧统计。",
       "kind": "text",
@@ -9227,7 +9528,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 100,
+          "line": 101,
           "column": 5
         }
       ]
@@ -9263,7 +9564,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 185,
+          "line": 183,
           "column": 45
         }
       ]
@@ -9313,7 +9614,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 321,
+          "line": 323,
           "column": 38
         }
       ]
@@ -9362,7 +9663,7 @@
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 148,
+          "line": 149,
           "column": 119
         },
         {
@@ -9391,17 +9692,17 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 69,
+          "line": 70,
           "column": 46
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 169,
+          "line": 170,
           "column": 20
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 184,
+          "line": 185,
           "column": 56
         }
       ]

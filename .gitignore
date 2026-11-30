@@ -40,3 +40,4 @@ cursor-tab-server/cursor-tab-server-linux-amd64.tar
 
 # vendored reference copy of cc-switch source
 cc-switch-main/
+cursor-byok-main/

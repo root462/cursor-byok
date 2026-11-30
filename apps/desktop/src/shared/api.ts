@@ -283,6 +283,31 @@ export interface CommitSettingsView extends CommitSettings {
   default_prompt: string;
 }
 
+export interface RemoteStatus {
+  enabled: boolean;
+  cloudflared: boolean;
+  cursor: boolean;
+  devices: { id: string; name: string; paired_at_ms: number }[];
+  relay: RelaySettings;
+  public_relay: string;
+  error: string | null;
+}
+
+export interface RelaySettings {
+  address: string;
+  token: string;
+}
+
+export interface PairingLink {
+  app: PairingQr;
+  web: PairingQr | null;
+}
+
+export interface PairingQr {
+  link: string;
+  svg: string;
+}
+
 export interface ModelPricing {
   input_per_million: number;
   output_per_million: number;
@@ -736,6 +761,11 @@ export const api = {
   setPorts: (settings: PortSettings) => request<PortSettings>("/settings/ports", { method: "PUT", body: JSON.stringify(settings) }),
   externalApiSettings: () => request<ExternalApiSettings>("/settings/external-api"),
   setExternalApiSettings: (settings: ExternalApiSettings) => request<ExternalApiSettings>("/settings/external-api", { method: "PUT", body: JSON.stringify(settings) }),
+  remote: () => request<RemoteStatus>("/remote"),
+  setRemote: (enabled: boolean) => request<RemoteStatus>("/remote", { method: "PUT", body: JSON.stringify({ enabled }) }),
+  setRemoteRelay: (relay: RelaySettings) => request<RemoteStatus>("/remote/relay", { method: "PUT", body: JSON.stringify(relay) }),
+  pairRemote: () => request<PairingLink>("/remote/pairing", { method: "POST" }),
+  removeRemoteDevice: (id: string) => request<void>(`/remote/devices/${encodeURIComponent(id)}`, { method: "DELETE" }),
   statisticsStorage: () => request<StatisticsStorage>("/settings/storage/statistics"),
   clearStatisticsStorage: (scope: StatisticsStorageScope) => request<StatisticsStorage>("/settings/storage/statistics", { method: "DELETE", body: JSON.stringify({ scope }) }),
   proxySettings: () => request<ProxySettings>("/settings/proxy"),
