@@ -91,13 +91,15 @@ impl Host {
             // Taken by something else: phones that use the relay still find it.
             None => endpoint(relay.as_ref(), key, 0).await?,
         };
-        if relay.is_some()
-            && tokio::time::timeout(ONLINE_TIMEOUT, endpoint.online())
-                .await
-                .is_err()
-        {
-            // The same network may still do.
-            tracing::warn!("remote relay was not reached");
+        if relay.is_some() {
+            // A phone on the same network reaches the computer without the relay, so turning
+            // remote control on does not wait for it; a relay that never comes is only noted.
+            let relayed = endpoint.clone();
+            tokio::spawn(async move {
+                if tokio::time::timeout(ONLINE_TIMEOUT, relayed.online()).await.is_err() {
+                    tracing::warn!("remote relay was not reached");
+                }
+            });
         }
         Ok(Self { endpoint, relay })
     }
@@ -353,6 +355,25 @@ mod tests {
         let (_host, _phone, mut computer, mut phone) = pair().await;
         let _ = phone.send(&"x".repeat(MAX_REQUEST_BYTES + 1)).await;
         assert!(computer.receive().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_computer_starts_at_once_even_when_its_relay_is_not_reachable() {
+        let relay = Relay {
+            address: "http://127.0.0.1:1".into(),
+            token: None,
+        };
+        let started = tokio::time::Instant::now();
+        let host = Host::bind(Some(relay), &Identity::generate())
+            .await
+            .unwrap();
+        assert!(
+            started.elapsed() < Duration::from_secs(1),
+            "binding waited {:?} for a relay that never comes",
+            started.elapsed()
+        );
+        // A phone on the same network still has somewhere to go.
+        assert!(!host.ticket(String::new()).addresses.is_empty());
     }
 
     #[tokio::test]
