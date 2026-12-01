@@ -77,6 +77,22 @@ jobs:
             echo "should_publish=true" >> "${GITHUB_OUTPUT}"
           fi
 
+      # One draft before any platform runs: tauri-action creates a release per job, and jobs
+      # that start together would otherwise race into separate drafts with the assets split.
+      - name: Draft the release
+        if: steps.release.outputs.should_publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            exit 0
+          fi
+          gh release create "v${VERSION}" --verify-tag --draft --latest=false \
+            --title "Cursor BYOK ${VERSION}" \
+            --notes "Download the installer for your platform from the assets below."
+
   publish:
     name: Publish (${{ matrix.platform }})
     needs: prepare
