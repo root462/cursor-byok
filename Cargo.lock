@@ -1370,6 +1370,7 @@ dependencies = [
 name = "cursor-byok-mobile"
 version = "0.1.0"
 dependencies = [
+ "jni-sys 0.3.1",
  "remote-link",
  "reqwest 0.12.28",
  "semver",

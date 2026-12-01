@@ -1,4 +1,6 @@
 //! Runs the phone app and gives its page the connection to the computer.
+#[cfg(target_os = "android")]
+mod android;
 mod connection;
 mod update;
 

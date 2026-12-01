@@ -3,6 +3,7 @@ package dev.cursorbyok.mobile
 
 import android.Manifest
 import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -24,6 +25,9 @@ class MainActivity : TauriActivity() {
   private var asked = false
   /** What the page last asked to show while it works; kept until the app is in sight to start it. */
   private var working = ""
+
+  /** Hands the app to the transport, which reads the phone's DNS servers through it. */
+  private external fun installDns(context: Context)
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -70,6 +74,8 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onWebViewCreate(webView: WebView) {
+    // The Rust library is loaded by now, and the page has not asked to connect yet.
+    installDns(applicationContext)
     webView.addJavascriptInterface(Bars(), "Bars")
     webView.addJavascriptInterface(Feel(), "Feel")
     webView.addJavascriptInterface(Alerts(), "Alerts")

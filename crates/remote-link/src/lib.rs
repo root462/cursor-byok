@@ -58,6 +58,21 @@ impl Identity {
     }
 }
 
+/// Hands the transport the JVM and the app, so a phone on Android resolves the relay with the
+/// phone's own DNS servers rather than public ones it cannot reach.
+///
+/// # Safety
+/// `vm` and `context` must stay valid until the process ends; `context` must be a global
+/// reference, as a local one dies with the JNI call that made it.
+#[cfg(target_os = "android")]
+pub unsafe fn install_android_dns(
+    vm: *mut std::ffi::c_void,
+    context: *mut std::ffi::c_void,
+) {
+    // Safety: the caller keeps both pointers alive for the whole process.
+    unsafe { iroh::dns::install_android_jni_context(vm, context) }
+}
+
 /// The computer's end; phones reach it by its key.
 pub struct Host {
     endpoint: Endpoint,
