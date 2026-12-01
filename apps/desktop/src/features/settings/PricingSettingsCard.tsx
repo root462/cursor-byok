@@ -29,7 +29,7 @@ const GLOBAL_DEFAULT_KEY = "__global_default__";
 
 /** 可独立定价的客户端；同一套连接参数在各客户端下分别定价。 */
 const SCOPES: Array<{ value: PricingScope; label: string }> = [
-  { value: "cursor", label: "Cursor" },
+  { value: "cursor", label: "Grok Build" },
   { value: "codex", label: "Codex Desktop" },
   { value: "claude", label: "Claude CLI" },
 ];
@@ -320,7 +320,7 @@ export function PricingSettingsCard() {
     <TitledCard title={t("Token 定价")} action={action}>
       <div className={styles.content}>
         <small className={styles.description}>
-          {t("用于首页驾驶舱价值估算的 Token 单价。Cursor、Codex Desktop 与 Claude CLI 分别独立定价，即使它们共用同一个 API 地址和 Key。单位：美元 / 百万 Token。")}
+          {t("用于首页驾驶舱价值估算的 Token 单价。Grok Build、Codex Desktop 与 Claude CLI 分别独立定价，即使它们共用同一个 API 地址和 Key。单位：美元 / 百万 Token。")}
         </small>
 
         <div className={styles.selectorRow}>

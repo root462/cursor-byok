@@ -57,7 +57,7 @@ pub(super) struct Todo {
     pub state: &'static str,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Transcript {
     rows: Vec<Row>,
     tools: HashMap<String, usize>,
@@ -71,6 +71,19 @@ pub(super) struct Transcript {
 }
 
 impl Transcript {
+    /// What a turn that has not been kept yet has written, shown after what was kept.
+    pub fn append(&mut self, live: &crate::cursor::checkpoint::LiveSteps) {
+        for step in &live.steps {
+            self.step(step.clone());
+        }
+        if !live.thinking.trim().is_empty() {
+            let row = self.push("thinking");
+            row.text = live.thinking.clone();
+            row.status = Some("loading");
+        }
+        self.wrote(&live.text);
+    }
+
     /// Rows an attached session replays only as saved turns.
     pub fn restore(&mut self, turns: Vec<pb::AgentConversationTurn>) {
         for turn in turns {

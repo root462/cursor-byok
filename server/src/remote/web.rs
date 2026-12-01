@@ -15,15 +15,21 @@ use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    cursor::protocol::proto::agent::v1::{self as pb, agent_host_session_event::Event},
+    cursor::{
+        checkpoint::LiveSteps,
+        conversation::LiveTurns,
+        protocol::proto::agent::v1::{self as pb, agent_host_session_event::Event},
+    },
+    model::CheckpointId,
     Error, Result,
 };
 
 use super::{
     access::Access,
+    kept::Kept,
+    local::LocalChats,
     models::{set_context, set_effort, Model, Models},
     sessions::{Overview, Sessions, Verdict},
-    ssh::Kept,
     transcript::{Row, Transcript},
     wire::Wire,
 };
@@ -40,7 +46,7 @@ const HTML: &str = "text/html; charset=utf-8";
 const CSS: &str = "text/css; charset=utf-8";
 const JS: &str = "text/javascript; charset=utf-8";
 const SVG: &str = "image/svg+xml; charset=utf-8";
-const CLIENT: [(&str, &str, &str); 22] = [
+const CLIENT: [(&str, &str, &str); 23] = [
     ("/", HTML, include_str!("client/index.html")),
     ("/style.css", CSS, include_str!("client/style.css")),
     ("/icon.svg", SVG, include_str!("client/icon.svg")),
@@ -65,6 +71,7 @@ const CLIENT: [(&str, &str, &str); 22] = [
     ("/computers.js", JS, include_str!("client/computers.js")),
     ("/feel.js", JS, include_str!("client/feel.js")),
     ("/settings.js", JS, include_str!("client/settings.js")),
+    ("/about.js", JS, include_str!("client/about.js")),
     ("/segments.js", JS, include_str!("client/segments.js")),
     ("/views.js", JS, include_str!("client/views.js")),
 ];
@@ -74,17 +81,45 @@ pub(super) struct Phones {
     access: Arc<Access>,
     sessions: Sessions,
     models: Models,
+    local: LocalChats,
+    /// What the turns of this computer have written but not yet kept.
+    live: LiveTurns,
+    /// Conversations this host has run a turn of: it steers them from then on, across phone reconnections.
+    steerable: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
     overview: watch::Sender<Overview>,
 }
 
 impl Phones {
-    pub fn new(access: Arc<Access>, sessions: Sessions, models: Models) -> Self {
+    pub fn new(
+        access: Arc<Access>,
+        sessions: Sessions,
+        models: Models,
+        local: LocalChats,
+        live: LiveTurns,
+    ) -> Self {
         Self {
             access,
             sessions,
             models,
+            local,
+            live,
+            steerable: Arc::default(),
             overview: watch::channel(Overview::default()).0,
         }
+    }
+
+    fn steers(&self, session: &str) -> bool {
+        self.steerable
+            .lock()
+            .expect("steerable lock")
+            .contains(session)
+    }
+
+    fn steer(&self, session: &str) {
+        self.steerable
+            .lock()
+            .expect("steerable lock")
+            .insert(session.into());
     }
 
     /// One watch serves every phone.
@@ -425,6 +460,18 @@ struct Chat {
     shown: Option<(Model, Value)>,
     /// What was last read of an SSH conversation.
     kept: Option<Kept>,
+    /// The same conversation as this server ran it, while Cursor's own window wrote it.
+    local: Option<Transcript>,
+    /// What was last read of that.
+    local_read: Option<(CheckpointId, bool)>,
+    /// Whether what the phone shows is a conversation a Cursor window runs.
+    window: bool,
+    /// The host answering this phone has run a turn of this conversation: it can be steered.
+    steerable: bool,
+    /// The checkpoint the running turn started from, and what was kept of the conversation then.
+    live_base: Option<(CheckpointId, Transcript)>,
+    /// The turn ended and its kept steps are not read yet: nothing shrinks meanwhile.
+    catching_up: bool,
     sent: Option<(Vec<Row>, Value)>,
 }
 
@@ -447,7 +494,29 @@ impl Chat {
             effort: None,
             shown: None,
             kept: None,
+            local: None,
+            local_read: None,
+            window: false,
+            steerable: false,
+            live_base: None,
+            catching_up: false,
             sent: None,
+        }
+    }
+
+    /// What the phone shows: the live stream while it has the conversation, else what this server kept of it.
+    fn shown(&self, live: Option<&LiveSteps>) -> (Transcript, bool) {
+        let mut kept = match (&self.live_base, live) {
+            (Some((_, base)), Some(_)) => base.clone(),
+            _ => self.local.clone().unwrap_or_default(),
+        };
+        if let Some(live) = live {
+            kept.append(live);
+        }
+        if kept.rows().len() > self.transcript.rows().len() {
+            (kept, true)
+        } else {
+            (self.transcript.clone(), false)
         }
     }
 
@@ -515,7 +584,13 @@ impl<'a> Session<'a> {
                 Ok(()) = self.overview.changed() => self.list().await?,
                 event = heard(&mut self.chat) => self.hear(event).await,
                 _ = publish.tick() => self.publish().await?,
-                _ = reattach.tick() => self.reattach().await,
+                _ = reattach.tick() => {
+                    self.reattach().await;
+                    let live = self.live_view();
+                    if live.is_none() {
+                        self.refresh().await;
+                    }
+                }
                 _ = ping.tick() => self.wire.ping().await?,
             }
         }
@@ -525,8 +600,12 @@ impl<'a> Session<'a> {
         match serde_json::from_str(text)? {
             Request::Overview => self.list().await,
             Request::Attach(id) => {
-                self.chat = Some(Chat::new(Place::Session(id)));
+                let steerable = self.phones.steers(&id);
+                let mut chat = Chat::new(Place::Session(id));
+                chat.steerable = steerable;
+                self.chat = Some(chat);
                 self.reattach().await;
+                self.refresh().await;
                 self.relabel().await
             }
             Request::Draft(workspace) => {
@@ -686,7 +765,7 @@ impl<'a> Session<'a> {
     }
 
     async fn relabel(&mut self) -> Result<()> {
-        let shown = if self.is_read_only() {
+        let shown = if self.is_ssh() {
             let kept = self.chat.as_ref().and_then(|chat| chat.kept.as_ref());
             let model = kept.and_then(|kept| kept.model.clone());
             model.map(|model| (model, Value::Null))
@@ -707,13 +786,37 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
+    fn is_ssh(&self) -> bool {
+        self.chat
+            .as_ref()
+            .and_then(Chat::session)
+            .is_some_and(|session| self.overview.borrow().is_ssh(session))
+    }
+
+    /// What the turn running in a Cursor window has written of this conversation so far.
+    fn live_view(&self) -> Option<LiveSteps> {
+        let session = self.chat.as_ref().and_then(Chat::session)?;
+        self.phones.live.view(session)
+    }
+
+    /// Why the phone can only read this conversation, if it can only read it.
+    fn read_only_reason(&self) -> Option<&'static str> {
+        if self.is_ssh() {
+            return Some("ssh");
+        }
+        // Cursor's own window runs it, and this host has not taken it over: what it says is read here, but nothing goes back.
+        self.chat
+            .as_ref()
+            .is_some_and(|chat| chat.window && !chat.steerable)
+            .then_some("window")
+    }
+
     fn is_read_only(&self) -> bool {
-        let session = self.chat.as_ref().and_then(Chat::session);
-        session.is_some_and(|session| self.overview.borrow().is_ssh(session))
+        self.read_only_reason().is_some()
     }
 
     async fn reattach(&mut self) {
-        let read_only = self.is_read_only();
+        let read_only = self.is_ssh();
         let Some(chat) = &mut self.chat else { return };
         if read_only {
             return chat.read(&self.phones.sessions).await;
@@ -732,6 +835,77 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Reads what was kept around a turn: from where it began while it writes, and from what it kept once it ended.
+    async fn follow(&mut self, live: Option<&LiveSteps>) {
+        let Some(session) = self
+            .chat
+            .as_ref()
+            .and_then(Chat::session)
+            .map(str::to_owned)
+        else {
+            return;
+        };
+        match live.and_then(|live| live.base) {
+            Some(base) => {
+                let known = self
+                    .chat
+                    .as_ref()
+                    .and_then(|chat| chat.live_base.as_ref().map(|(id, _)| *id));
+                if known == Some(base) {
+                    return;
+                }
+                match self.phones.local.read_at(&session, base).await {
+                    Ok(Some(transcript)) => {
+                        if let Some(chat) = &mut self.chat {
+                            chat.live_base = Some((base, transcript));
+                        }
+                    }
+                    Ok(None) => {}
+                    Err(error) => tracing::debug!(%error, "cannot read the kept conversation"),
+                }
+            }
+            None => {
+                if self
+                    .chat
+                    .as_ref()
+                    .is_none_or(|chat| chat.live_base.is_none())
+                {
+                    return;
+                }
+                // The turn ended: what it kept of itself is read from now on.
+                if let Some(chat) = &mut self.chat {
+                    chat.live_base = None;
+                }
+                self.refresh().await;
+                if let Some(chat) = &mut self.chat {
+                    chat.catching_up = true;
+                }
+            }
+        }
+    }
+
+    async fn refresh(&mut self) {
+        let Some(session) = self
+            .chat
+            .as_ref()
+            .and_then(Chat::session)
+            .map(str::to_owned)
+        else {
+            return;
+        };
+        let last = self.chat.as_ref().and_then(|chat| chat.local_read);
+        match self.phones.local.read(&session, last).await {
+            Ok(Some(kept)) => {
+                if let Some(chat) = &mut self.chat {
+                    chat.local_read = Some((kept.checkpoint, kept.running));
+                    chat.local = Some(kept.transcript);
+                }
+            }
+            Ok(None) => {}
+            Err(error) => tracing::debug!(%error, "cannot read the kept conversation"),
+        }
+    }
+
     async fn hear(&mut self, event: Option<Result<pb::AgentHostSessionEvent>>) {
         let Some(chat) = &mut self.chat else { return };
         let event = match event {
@@ -747,6 +921,20 @@ impl<'a> Session<'a> {
             }
         };
         let Some(event) = event else { return };
+        // A turn this host runs is a turn it can steer, whichever window wrote the chat before.
+        if matches!(
+            &event,
+            Event::InteractionUpdate(_)
+                | Event::TurnStarted(_)
+                | Event::TurnAwaitingInput(_)
+                | Event::TurnSettled(_)
+                | Event::InteractionResolved(_)
+        ) {
+            chat.steerable = true;
+            if let Some(session) = chat.session().map(str::to_owned) {
+                self.phones.steer(&session);
+            }
+        }
         if let (true, Event::ConversationState(state), Some(session)) =
             (chat.fresh, &event, chat.session())
         {
@@ -787,12 +975,23 @@ impl<'a> Session<'a> {
 
     /// Sends only the rows that changed, and nothing when nothing did.
     async fn publish(&mut self) -> Result<()> {
-        let read_only = self.is_read_only();
+        let live = self.live_view();
+        self.follow(live.as_ref()).await;
+        let ssh = self.is_ssh();
         let Some(chat) = &mut self.chat else {
             return Ok(());
         };
+        let (shown, window) = chat.shown(live.as_ref());
+        chat.window = window;
+        let read_only = if ssh {
+            Some("ssh")
+        } else if window && !chat.steerable {
+            Some("window")
+        } else {
+            None
+        };
         let mode = chat.mode();
-        let mut status = chat.transcript.status();
+        let mut status = shown.status();
         status["type"] = "chat".into();
         status["session"] = json!(chat.session());
         status["draft"] = match &chat.place {
@@ -804,12 +1003,21 @@ impl<'a> Session<'a> {
         status["model"] = json!(chat.shown.as_ref().map(|(model, _)| &model.label));
         status["modelName"] = json!(chat.shown.as_ref().map(|(model, _)| &model.name));
         status["tuning"] = json!(chat.shown.as_ref().map(|(_, tuning)| tuning));
-        status["readOnly"] = json!(read_only);
+        status["readOnly"] = json!(read_only.is_some());
+        status["readOnlyReason"] = json!(read_only);
         status["retry"] = Value::Null;
-        let rows = chat.transcript.rows();
+        let rows = shown.rows();
+        let last_len = chat.sent.as_ref().map_or(0, |(sent, _)| sent.len());
+        if chat.catching_up && rows.len() >= last_len {
+            chat.catching_up = false;
+        }
         let from = match &chat.sent {
             Some((sent, last)) => {
                 let same = rows.iter().zip(sent).take_while(|(a, b)| a == b).count();
+                // A turn that just ended is kept yet to be read: what is on screen stays until it is.
+                if chat.catching_up && same == rows.len() && rows.len() < sent.len() {
+                    return Ok(());
+                }
                 if same == rows.len() && same == sent.len() && *last == status {
                     return Ok(());
                 }
@@ -817,6 +1025,7 @@ impl<'a> Session<'a> {
             }
             None => 0,
         };
+        chat.catching_up = false;
         let mut message = status.clone();
         message["from"] = json!(from);
         message["rows"] = json!(rows[from..]);

@@ -1,7 +1,13 @@
 //! Runs the phone app and gives its page the connection to the computer.
 mod connection;
+mod update;
 
-use tauri::{ipc::Channel, State};
+use tauri::{ipc::Channel, AppHandle, State};
+
+#[tauri::command]
+fn app_version(app: AppHandle) -> String {
+    app.package_info().version.to_string()
+}
 
 use connection::{Connection, Heard};
 
@@ -38,8 +44,21 @@ pub fn run() {
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
     builder
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .manage(Connection::default())
-        .invoke_handler(tauri::generate_handler![dial, say, direct, hang_up])
+        .invoke_handler(tauri::generate_handler![
+            app_version,
+            update::check_update,
+            update::open_update,
+            dial,
+            say,
+            direct,
+            hang_up
+        ])
         .run(tauri::generate_context!())
         .expect("the app did not start");
 }

@@ -2,9 +2,11 @@
 mod access;
 mod app;
 mod kept;
+mod local;
 mod markdown;
 mod models;
 pub(crate) mod presence;
+mod projects;
 mod relay;
 mod sessions;
 mod ssh;
@@ -21,7 +23,7 @@ use tokio::{net::TcpListener, sync::Mutex};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    cursor::transport::MessageModes,
+    cursor::{conversation::LiveTurns, transport::MessageModes},
     local_app::account,
     plugin::PluginRegistry,
     store::{RelaySettings, RemoteIdentity, Store},
@@ -47,6 +49,8 @@ struct Inner {
     models: Models,
     store: Store,
     cloudflared: fn() -> Option<PathBuf>,
+    /// What the turns of this computer have written but not yet kept.
+    live: LiveTurns,
     state: Mutex<State>,
 }
 
@@ -104,16 +108,23 @@ impl Qr {
 }
 
 impl RemoteControl {
-    pub(crate) fn new(store: Store, plugins: PluginRegistry, modes: MessageModes) -> Self {
-        let ssh = SshChats::new(store.clone(), account::state_db_path().ok());
+    pub(crate) fn new(
+        store: Store,
+        plugins: PluginRegistry,
+        modes: MessageModes,
+        live: LiveTurns,
+    ) -> Self {
+        let cursor = account::state_db_path().ok();
+        let ssh = SshChats::new(store.clone(), cursor.clone());
         let relay = Relay::default();
-        let sessions = Sessions::new(relay.clone(), modes, ssh);
+        let sessions = Sessions::new(relay.clone(), modes, ssh, store.clone(), cursor);
         Self::build(
             store,
             Some(plugins),
             relay,
             sessions,
             tunnel::find_cloudflared,
+            live,
         )
     }
 
@@ -123,6 +134,7 @@ impl RemoteControl {
         relay: Relay,
         sessions: Sessions,
         cloudflared: fn() -> Option<PathBuf>,
+        live: LiveTurns,
     ) -> Self {
         Self {
             inner: Arc::new(Inner {
@@ -131,6 +143,7 @@ impl RemoteControl {
                 models: Models::new(store.clone(), plugins),
                 store,
                 cloudflared,
+                live,
                 state: Mutex::default(),
             }),
         }
@@ -199,6 +212,8 @@ impl RemoteControl {
             access.clone(),
             self.inner.sessions.clone(),
             self.inner.models.clone(),
+            local::LocalChats::new(self.inner.store.clone()),
+            self.inner.live.clone(),
         );
         state.active = Some(Active {
             host: host.clone(),
@@ -392,8 +407,17 @@ mod tests {
             relay.clone(),
             MessageModes::default(),
             SshChats::new(store.clone(), None),
+            store.clone(),
+            None,
         );
-        RemoteControl::build(store, None, relay, sessions, cloudflared)
+        RemoteControl::build(
+            store,
+            None,
+            relay,
+            sessions,
+            cloudflared,
+            LiveTurns::default(),
+        )
     }
 
     fn no_relay() -> RelaySettings {
@@ -461,7 +485,14 @@ mod tests {
         before.shutdown().await;
         let sessions = before.inner.sessions.clone();
         let store = before.inner.store.clone();
-        let after = RemoteControl::build(store, None, Relay::default(), sessions, || None);
+        let after = RemoteControl::build(
+            store,
+            None,
+            Relay::default(),
+            sessions,
+            || None,
+            LiveTurns::default(),
+        );
         after.restore().await.unwrap();
         assert!(after.status().await.unwrap().enabled);
         let second = after.pairing_link().await.unwrap().app.link;

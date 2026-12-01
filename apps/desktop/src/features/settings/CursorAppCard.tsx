@@ -5,14 +5,7 @@ import { Icon } from "../../shared/ui/Icon";
 import { TitledCard } from "../../shared/ui/TitledCard";
 import styles from "./CursorAppCard.module.scss";
 
-/**
- * Shows the Cursor build installed on this machine. The probe runs on the
- * local management server, so it reports the real install even when Cursor is
- * not running.
- *
- * A failed probe must not read as "not installed": an unreachable management
- * server and a missing Cursor install need different fixes.
- */
+/** Reports whether the supported desktop client is installed on this machine. */
 export function CursorAppCard() {
   const [info, setInfo] = useState<CursorAppInfo | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -42,7 +35,7 @@ export function CursorAppCard() {
   const tone = pending ? "pending" : failure ? "error" : installed ? "ok" : "muted";
 
   return <TitledCard
-    title={<div className={styles.title}><Icon src={cursorIconUrl} size="1.1em" /><span>{t("Cursor 应用")}</span></div>}
+    title={<div className={styles.title}><Icon src={cursorIconUrl} size="1.1em" /><span>{t("Grok Build 应用")}</span></div>}
     action={
       <button type="button" className={styles.headerAction} disabled={busy} onClick={() => void load()}>
         {busy ? t("检测中…") : t("重新检测")}
@@ -52,8 +45,8 @@ export function CursorAppCard() {
     <div className={styles.content}>
       <div className={styles.row}>
         <div className={styles.description}>
-          <strong>{t("本机 Cursor")}</strong>
-          <small>{t("读取本机安装的 Cursor 版本，用于核对兼容性。")}</small>
+          <strong>{t("本机 Grok Build")}</strong>
+          <small>{t("读取本机安装的 Grok Build 版本，用于核对兼容性。")}</small>
         </div>
         <span className={styles.badge} data-tone={tone}>{badge}</span>
       </div>
@@ -77,7 +70,7 @@ export function CursorAppCard() {
       </>}
       {failure && <small className={`${styles.hint} ${styles.failure}`}>{failure}</small>}
       {!installed && !pending && !failure && <small className={styles.hint}>
-        {t("未在本机找到 Cursor 安装，安装或启动一次后再点「重新检测」。")}
+        {t("未在本机找到 Grok Build 安装，安装或启动一次后再点「重新检测」。")}
       </small>}
     </div>
   </TitledCard>;

@@ -8,7 +8,6 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     cursor::{
-        checkpoint::StepBuffer,
         checkpoint::{
             worker::{CheckpointJob, CheckpointKind, CheckpointWorker, FinalCheckpoints},
             CheckpointBuilder,
@@ -29,7 +28,7 @@ use crate::{
             ToolBatchState, ToolDispatcher,
         },
     },
-    model::{ConversationId, ToolCall, ToolRoundId, Usage},
+    model::{CheckpointId, ConversationId, ToolCall, ToolRoundId, Usage},
     run::{CommandResult, CommitCause, RunEvent, RunFailure, RunHandle, RunOutcome, RunSession},
     store::{Store, ToolRoundStatus},
     Error, Result,
@@ -55,6 +54,8 @@ pub struct ConversationOutput {
     injection_ids: HashSet<String>,
     pending_injections: HashMap<String, PendingInjection>,
     superseded: CancellationToken,
+    /// The checkpoint the turn started from.
+    base_checkpoint: CheckpointId,
 }
 
 struct PendingInjection {
@@ -72,6 +73,8 @@ struct InjectionState<'a> {
 
 pub(crate) struct ConversationOutputDependencies {
     pub superseded: CancellationToken,
+    /// The checkpoint the turn started from.
+    pub base_checkpoint: CheckpointId,
     pub tools: ToolDispatcher,
     pub results: ToolResultReceiver,
     pub checkpoint: CheckpointBuilder,
@@ -108,6 +111,7 @@ impl ConversationOutput {
             injection_ids: HashSet::new(),
             pending_injections: HashMap::new(),
             superseded: runtime.superseded,
+            base_checkpoint: runtime.base_checkpoint,
         }
     }
 
@@ -117,7 +121,9 @@ impl ConversationOutput {
             if !self.superseded.is_cancelled() {
                 self.abort_execs().await;
                 let (category, summary) = match error {
-                    Error::Provider(_) | Error::Http(_) => ("provider", error.to_string()),
+                    Error::Provider(_) | Error::ProviderRefusal(_) | Error::Http(_) => {
+                        ("provider", error.to_string())
+                    }
                     Error::Store(_) | Error::Database(_) | Error::Migration(_) => {
                         ("store", error.to_string())
                     }
@@ -150,6 +156,7 @@ impl ConversationOutput {
         }
         let mut worker = CheckpointWorker::spawn(
             self.store.clone(),
+            self.core.history.clone(),
             self.checkpoint.clone(),
             self.handle.clone(),
             self.context.mode,
@@ -171,7 +178,11 @@ impl ConversationOutput {
         let mut turn_usage = None::<Usage>;
         let mut context_tokens = None::<u64>;
         let mut ready = VecDeque::new();
-        let mut presentation = StepBuffer::default();
+        let presentation = self
+            .registry
+            .dependencies()
+            .live
+            .start(&self.context.exec.conversation_id, self.base_checkpoint);
 
         loop {
             if self.superseded.is_cancelled() {
@@ -406,7 +417,7 @@ impl ConversationOutput {
                             if let Some(output_tokens) = usage.output_tokens {
                                 self.handle.emit(&events::token_delta(output_tokens))?;
                             }
-                            context_tokens = usage.context_input_tokens;
+                            context_tokens = usage.measured_context_tokens().or(context_tokens);
                         }
                     }
                     RunEvent::Usage(usage) => {
@@ -416,7 +427,7 @@ impl ConversationOutput {
                             }
                         }
                         if !self.context.compacting {
-                            context_tokens = usage.context_input_tokens;
+                            context_tokens = usage.measured_context_tokens().or(context_tokens);
                         }
                         match &mut turn_usage {
                             Some(total) => *total += usage,
@@ -582,10 +593,7 @@ impl ConversationOutput {
                                 })
                                 .await
                                 .map_err(|_| Error::Protocol("checkpoint worker closed".into()))?;
-                            match receiver
-                                .await
-                                .map_err(|_| Error::Protocol("checkpoint worker stopped".into()))?
-                            {
+                            match checkpoint_or_superseded(&self.superseded, receiver).await? {
                                 Ok(checkpoint) => {
                                     context_tokens = checkpoint_context_tokens(&checkpoint);
                                     compaction_checkpoint = Some(checkpoint);
@@ -618,10 +626,7 @@ impl ConversationOutput {
                                 })
                                 .await
                                 .map_err(|_| Error::Protocol("checkpoint worker closed".into()))?;
-                            match receiver
-                                .await
-                                .map_err(|_| Error::Protocol("checkpoint worker stopped".into()))?
-                            {
+                            match checkpoint_or_superseded(&self.superseded, receiver).await? {
                                 Ok(checkpoints) => {
                                     final_checkpoint = Some(checkpoints);
                                     state.barrier.complete(Ok(()));
@@ -662,9 +667,8 @@ impl ConversationOutput {
                                 })
                                 .await
                                 .map_err(|_| Error::Protocol("checkpoint worker closed".into()))?;
-                            let result = published
-                                .await
-                                .map_err(|_| Error::Protocol("checkpoint worker stopped".into()))?
+                            let result = checkpoint_or_superseded(&self.superseded, published)
+                                .await?
                                 .map_err(Error::Protocol);
                             match result {
                                 Ok(()) => state.barrier.complete(Ok(())),
@@ -711,11 +715,8 @@ impl ConversationOutput {
                                 .await
                                 .map_err(|_| Error::Protocol("checkpoint worker closed".into()))?;
                             if requires_ready {
-                                let result = published
-                                    .await
-                                    .map_err(|_| {
-                                        Error::Protocol("checkpoint worker stopped".into())
-                                    })?
+                                let result = checkpoint_or_superseded(&self.superseded, published)
+                                    .await?
                                     .map_err(Error::Protocol);
                                 match result {
                                     Ok(()) => state.barrier.complete(Ok(())),
@@ -1007,6 +1008,7 @@ fn cursor_error(failure: RunFailure) -> Error {
     match failure {
         RunFailure::Protocol(message) => Error::Protocol(message),
         RunFailure::Provider(message) => Error::Provider(message),
+        RunFailure::ProviderRefusal(message) => Error::ProviderRefusal(message),
         RunFailure::Store(message) => Error::Store(message),
         RunFailure::Client(message) => Error::Protocol(message),
     }
@@ -1034,6 +1036,17 @@ fn accept_tool_completion(
     }
 }
 
+async fn checkpoint_or_superseded<T>(
+    superseded: &CancellationToken,
+    receiver: oneshot::Receiver<T>,
+) -> Result<T> {
+    tokio::select! {
+        biased;
+        _ = superseded.cancelled() => Err(Error::Cancelled),
+        result = receiver => result.map_err(|_| Error::Protocol("checkpoint worker stopped".into())),
+    }
+}
+
 pub(crate) fn finish_success(handle: &TransportHandle) {
     handle.emit_frame(crate::cursor::protocol::connect::encode_end_stream());
     handle.close_output();
@@ -1052,16 +1065,17 @@ pub(crate) fn finish_failed(handle: &TransportHandle, error: &Error) -> Result<(
         details: Vec::new(),
     };
     let stream_error = match error {
-        Error::Provider(_) | Error::Http(_) => {
+        Error::Provider(_) | Error::ProviderRefusal(_) | Error::Http(_) => {
+            let refused = matches!(error, Error::ProviderRefusal(_));
             let detail = ai::ErrorDetails {
                 error: ai::error_details::Error::ProviderError as i32,
                 details: Some(ai::CustomErrorDetails {
                     title: "Provider Error".into(),
                     detail: error.to_string(),
                     allow_command_links_potentially_unsafe_please_only_use_for_handwritten_trusted_markdown: Some(true),
-                    is_retryable: Some(true),
+                    is_retryable: Some(!refused),
                     show_request_id: Some(true),
-                    should_show_immediate_error: Some(false),
+                    should_show_immediate_error: Some(refused),
                 }),
                 is_expected: Some(true),
             };
@@ -1142,5 +1156,21 @@ mod tests {
             accept_tool_completion(CommandResult::StaleTarget, "request", "run", "call"),
             Err(Error::RunNotFound(request_id)) if request_id == "request"
         ));
+    }
+}
+
+#[cfg(test)]
+mod checkpoint_wait_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_replaced_run_stops_waiting_even_if_the_checkpoint_has_not_answered() {
+        let (_sender, receiver) = oneshot::channel::<()>();
+        let superseded = CancellationToken::new();
+        let wait = checkpoint_or_superseded(&superseded, receiver);
+        tokio::pin!(wait);
+        assert!(futures_util::poll!(&mut wait).is_pending());
+        superseded.cancel();
+        assert!(matches!(wait.await, Err(Error::Cancelled)));
     }
 }

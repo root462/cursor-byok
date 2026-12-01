@@ -79,6 +79,7 @@ impl App {
                 store.clone(),
                 plugins.clone(),
                 registry.message_modes().clone(),
+                registry.live().clone(),
             )
         });
         let service_addr = crate::local_app::ServiceAddr::default();
@@ -92,9 +93,10 @@ impl App {
             registry.runtime_compatibility().clone(),
         )?;
         let harness = control.cursor_harness().clone();
-        let mut router = api::router(registry.clone(), clients, remote.as_ref())?.merge(byok);
+        let mut router =
+            api::router(registry.clone(), clients.clone(), remote.as_ref())?.merge(byok);
         if let Some(remote) = &remote {
-            router = router.merge(control::remote::router(remote.clone()));
+            router = router.merge(control::remote::router(remote.clone(), clients));
         }
         router = match &config.console {
             Some(ConsoleSource::Directory(directory)) => {

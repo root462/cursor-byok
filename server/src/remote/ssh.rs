@@ -9,7 +9,10 @@ use crate::{
     Result,
 };
 
-use super::{models::Model, transcript::Transcript};
+use super::{
+    kept::{self, Kept},
+    models::Model,
+};
 
 const SCHEME: &str = "vscode-remote";
 
@@ -28,14 +31,6 @@ impl SshChat {
     pub fn workspace(&self) -> String {
         format!("ssh://{}{}", self.host, self.path)
     }
-}
-
-/// A conversation as far as it was kept, and where that was.
-pub(super) struct Kept {
-    pub checkpoint: CheckpointId,
-    pub running: bool,
-    pub transcript: Transcript,
-    pub model: Option<Model>,
 }
 
 #[derive(Clone)]
@@ -114,7 +109,7 @@ impl SshChats {
         Ok(Some(Kept {
             checkpoint,
             running,
-            transcript: super::kept::transcript(&messages, running),
+            transcript: kept::transcript(&messages, running),
             model: model.map(|(name, label)| Model::named(String::new(), label, name)),
         }))
     }

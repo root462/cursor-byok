@@ -87,7 +87,16 @@ pub(super) fn router(relay: Relay) -> Router {
         ("ListControllers", Vec::new()),
     ] {
         let answer = axum::body::Bytes::from(answer);
-        router = router.route(&format!("{PATH}{method}"), post(move || unary(answer)));
+        router = router.route(
+            &format!("{PATH}{method}"),
+            post(move || {
+                tracing::debug!(
+                    method,
+                    "Cursor requested remote control settings or registration"
+                );
+                unary(answer)
+            }),
+        );
     }
     router
         .route(&format!("{PATH}ConnectTarget"), post(connect))

@@ -60,7 +60,7 @@ function AppMessages() {
   useEffect(() => {
     if (!cursorRuntime) return;
     if (cursorRuntime.mismatch_count > lastRuntimeWarning.current) {
-      showMessage(t("检测到 Cursor 本地编排，已请求客户端安全切回后端 Agent；若仍失败，请在 Cursor 配置页查看恢复说明。"), { duration: 8_000 });
+      showMessage(t("检测到 Grok Build 本地编排，已请求客户端安全切回后端 Agent；若仍失败，请在 Grok Build 配置页查看恢复说明。"), { duration: 8_000 });
     }
     lastRuntimeWarning.current = cursorRuntime.mismatch_count;
   }, [cursorRuntime, showMessage]);

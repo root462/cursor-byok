@@ -17,6 +17,12 @@ mod usage {
         pub reasoning_tokens: Option<u64>,
     }
 
+    impl Usage {
+        pub(crate) fn measured_context_tokens(&self) -> Option<u64> {
+            self.context_input_tokens.filter(|&tokens| tokens > 0)
+        }
+    }
+
     impl AddAssign for Usage {
         fn add_assign(&mut self, rhs: Self) {
             self.input_tokens = sum(self.input_tokens, rhs.input_tokens);

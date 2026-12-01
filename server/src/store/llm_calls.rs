@@ -275,15 +275,17 @@ impl Store {
     pub(crate) async fn latest_context_usage(
         &self,
         conversation_id: &str,
+        model_hash: &str,
     ) -> Result<Option<ContextUsageAnchor>> {
         let row = sqlx::query(
             "SELECT usage_json, message_count FROM llm_calls
-             WHERE conversation_id = ?
-               AND json_extract(usage_json, '$.context_input_tokens') IS NOT NULL
+             WHERE conversation_id = ? AND model_hash = ?
+               AND json_extract(usage_json, '$.context_input_tokens') > 0
              ORDER BY created_at_ms DESC, rowid DESC
              LIMIT 1",
         )
         .bind(conversation_id)
+        .bind(model_hash)
         .fetch_optional(&self.pool)
         .await?;
         let Some(row) = row else {
@@ -431,6 +433,7 @@ mod tests {
             ("call-a-1", "model-a", 100_u64, 3_usize),
             ("call-b", "model-b", 200_u64, 5_usize),
             ("call-a-2", "model-a", 300_u64, 7_usize),
+            ("call-a-zero", "model-a", 0_u64, 8_usize),
         ] {
             store
                 .start_llm_call(&NewLlmCall {
@@ -469,12 +472,31 @@ mod tests {
         }
 
         assert_eq!(
-            store.latest_context_usage("conversation").await.unwrap(),
+            store
+                .latest_context_usage("conversation", "model-a")
+                .await
+                .unwrap(),
             Some(ContextUsageAnchor {
                 context_input_tokens: 300,
                 message_count: 7,
             })
         );
-        assert_eq!(store.latest_context_usage("other").await.unwrap(), None);
+        assert_eq!(
+            store
+                .latest_context_usage("other", "model-a")
+                .await
+                .unwrap(),
+            None
+        );
+        assert_eq!(
+            store
+                .latest_context_usage("conversation", "model-b")
+                .await
+                .unwrap(),
+            Some(ContextUsageAnchor {
+                context_input_tokens: 200,
+                message_count: 5
+            })
+        );
     }
 }

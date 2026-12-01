@@ -2,7 +2,7 @@ import { api, type Model, type ModelInput } from "../../shared/api";
 import { appStore } from "../../shared/store/appStore";
 
 export const modelClients = {
-  cursor: "Cursor",
+  cursor: "Grok Build",
   claude: "Claude CLI",
   codex: "Codex Desktop",
 } as const;

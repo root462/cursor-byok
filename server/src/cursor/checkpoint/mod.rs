@@ -11,4 +11,4 @@ mod turns;
 pub(crate) mod worker;
 
 pub use builder::CheckpointBuilder;
-pub use steps::{PendingSteps, StepBuffer};
+pub use steps::{LiveSteps, PendingSteps, StepBuffer};

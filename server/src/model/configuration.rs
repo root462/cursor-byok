@@ -476,7 +476,20 @@ pub struct ReasoningSpec {
 pub enum ModelLatency {
     #[default]
     Standard,
+    DefaultTier,
     Fast,
+    Ultrafast,
+}
+
+impl ModelLatency {
+    pub(crate) fn responses_tier(&self) -> Option<&'static str> {
+        match self {
+            Self::Standard => None,
+            Self::DefaultTier => Some("default"),
+            Self::Fast => Some("priority"),
+            Self::Ultrafast => Some("ultrafast"),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

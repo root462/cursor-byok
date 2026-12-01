@@ -90,10 +90,14 @@ impl Relay {
             calls: HashMap::new(),
         });
         self.connected.send_replace(Some(id));
+        tracing::info!(connection_id = id, "Cursor remote control stream opened");
         let relay = self.clone();
         tokio::spawn(async move {
-            if let Err(error) = relay.listen(id, incoming).await {
-                tracing::warn!(%error, "Cursor remote connection ended");
+            match relay.listen(id, incoming).await {
+                Ok(()) => tracing::info!(connection_id = id, "Cursor remote control stream closed"),
+                Err(error) => {
+                    tracing::warn!(connection_id = id, %error, "Cursor remote control stream failed")
+                }
             }
             relay.drop_connection(Some(id));
         });

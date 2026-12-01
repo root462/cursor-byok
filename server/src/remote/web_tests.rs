@@ -10,6 +10,7 @@ use tokio_tungstenite::{
 
 use super::super::{
     app,
+    local::LocalChats,
     relay::{testing::FakeCursor, Relay},
     ssh::{testing::cursor_state, SshChats},
 };
@@ -17,8 +18,8 @@ use super::*;
 use crate::{
     cursor::transport::MessageModes,
     model::{
-        CanonicalMessage, ConversationId, ModelSpec, Origin, PreparedRun, PromptSpec, Role,
-        RunAction, RunId, RunKind,
+        CanonicalMessage, CheckpointId, ConversationId, MessageContent, ModelSpec, Origin,
+        PreparedRun, PromptSpec, Role, RunAction, RunId, RunKind,
     },
     store::Store,
 };
@@ -43,12 +44,17 @@ struct Computer {
     store: Store,
     access: Arc<Access>,
     phones: Phones,
+    live: LiveTurns,
     address: String,
     stop: CancellationToken,
 }
 
 impl Computer {
     async fn start() -> Self {
+        Self::start_with(None).await
+    }
+
+    async fn start_with(removed_state: Option<std::path::PathBuf>) -> Self {
         let directory = tempfile::tempdir().unwrap().keep();
         let url = format!("sqlite://{}", directory.join("state.db").display());
         let store = Store::connect(&url).await.unwrap();
@@ -65,10 +71,19 @@ impl Computer {
             relay.clone(),
             modes.clone(),
             SshChats::new(store.clone(), Some(cursor)),
+            store.clone(),
+            removed_state,
         );
         let stop = CancellationToken::new();
         let access = Arc::new(Access::open(store.clone(), stop.clone()).await.unwrap());
-        let phones = Phones::new(access.clone(), sessions, Models::new(store.clone(), None));
+        let live = LiveTurns::default();
+        let phones = Phones::new(
+            access.clone(),
+            sessions,
+            Models::new(store.clone(), None),
+            LocalChats::new(store.clone()),
+            live.clone(),
+        );
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap().to_string();
         tokio::spawn({
@@ -83,6 +98,7 @@ impl Computer {
             store,
             access,
             phones,
+            live,
             address,
             stop,
         }
@@ -90,7 +106,17 @@ impl Computer {
 
     /// A run of the SSH conversation as this server kept it.
     async fn runs_over_ssh(&self, run: &str, messages: &[CanonicalMessage]) {
-        let conversation_id = ConversationId::new("far");
+        self.runs_here(run, "far", messages).await;
+    }
+
+    /// A run of a conversation of Cursor's own window, as this server kept it.
+    async fn runs_here(
+        &self,
+        run: &str,
+        conversation: &str,
+        messages: &[CanonicalMessage],
+    ) -> CheckpointId {
+        let conversation_id = ConversationId::new(conversation);
         let base_checkpoint_id = self
             .store
             .import_checkpoint(&conversation_id, messages)
@@ -113,6 +139,7 @@ impl Computer {
             })
             .await
             .unwrap();
+        base_checkpoint_id
     }
 
     async fn token(&self) -> String {
@@ -810,6 +837,194 @@ async fn an_ssh_conversation_is_followed_but_cannot_be_steered() {
         .command(json!({"type": "send", "text": "hello"}))
         .await;
     assert_eq!(reply["code"], "gone");
+}
+
+#[tokio::test]
+async fn a_conversation_cursor_ran_here_is_followed_from_what_was_kept() {
+    let asked = |id: &str, text: &str| {
+        let text = format!("<user_query>{text}</user_query>");
+        CanonicalMessage::text(id, Role::User, Origin::User, text)
+    };
+    let computer = Computer::start().await;
+    let first = asked("a", "ask the first");
+    computer
+        .runs_here("run-1", "own", std::slice::from_ref(&first))
+        .await;
+    let mut agents = Agents::open(&computer.relay, vec![session("own")]);
+    let mut phone = computer.phone().await;
+    phone.say(json!({"attach": "own"})).await;
+    // Cursor's own window writes this conversation, so its stream says nothing of it.
+    agents.attached("own").await;
+    let chat = phone
+        .hear(|it| it["rows"][0]["text"] == "ask the first")
+        .await;
+    assert_eq!(chat["readOnly"], true);
+    assert_eq!(chat["readOnlyReason"], "window");
+    assert_eq!(chat["rows"].as_array().unwrap().len(), 1);
+    // Nothing sent from here reaches a conversation the window runs.
+    for command in [
+        json!({"type": "send", "text": "and now"}),
+        json!({"type": "stop"}),
+    ] {
+        assert_eq!(phone.command(command).await["code"], "read_only");
+    }
+
+    // What its window adds is read from what this server kept, once, and only the new row is sent.
+    computer
+        .runs_here("run-2", "own", &[first, asked("b", "and the second")])
+        .await;
+    let chat = phone
+        .hear(|it| it["from"] == 1 && it["rows"][0]["text"] == "and the second")
+        .await;
+    assert_eq!(chat["rows"].as_array().unwrap().len(), 1);
+    assert_eq!(chat["readOnlyReason"], "window");
+}
+
+#[tokio::test]
+async fn a_project_taken_out_of_the_agents_window_is_not_listed_on_the_phone() {
+    let state = super::super::projects::testing::removed_state(&[workspace_path()]).await;
+    let computer = Computer::start_with(Some(state)).await;
+    let asked = {
+        let text = "<user_query>deploy it</user_query>";
+        CanonicalMessage::text("a", Role::User, Origin::User, text)
+    };
+    computer
+        .runs_over_ssh("run-0", std::slice::from_ref(&asked))
+        .await;
+    let _agents = Agents::open(&computer.relay, vec![session("own")]);
+    let mut phone = computer.phone().await;
+    let overview = phone
+        .hear(|it| {
+            it["workspaces"]
+                .as_array()
+                .is_some_and(|all| all.iter().any(|one| one["host"] == "box"))
+        })
+        .await;
+    let workspaces = overview["workspaces"].as_array().unwrap();
+    // The SSH project of this computer is still listed; the one taken out is not.
+    assert!(workspaces.iter().all(|one| one["id"] != workspace_path()));
+}
+
+#[tokio::test]
+async fn a_turn_a_cursor_window_runs_is_read_as_it_writes() {
+    let asked = |id: &str, text: &str| {
+        let text = format!("<user_query>{text}</user_query>");
+        CanonicalMessage::text(id, Role::User, Origin::User, text)
+    };
+    let reply = |id: &str, text: &str| {
+        let mut message = CanonicalMessage::text(id, Role::Assistant, Origin::Assistant, "");
+        message.content = MessageContent::Assistant {
+            text: text.into(),
+            thinking: String::new(),
+            tool_round_id: None,
+            replay_state: None,
+            tool_calls: Vec::new(),
+        };
+        message
+    };
+    let computer = Computer::start().await;
+    let base = computer
+        .runs_here("run-0", "own", &[asked("a", "问一句")])
+        .await;
+    let mut agents = Agents::open(&computer.relay, vec![session("own")]);
+    let mut phone = computer.phone().await;
+    phone.say(json!({"attach": "own"})).await;
+    agents.attached("own").await;
+    phone.hear(|it| it["rows"][0]["text"] == "问一句").await;
+
+    // Words reach the phone as they are written, before any checkpoint holds them.
+    let turn = computer.live.start("own", base);
+    turn.text_delta("写一");
+    let chat = phone
+        .hear(|it| it["from"] == 1 && it["rows"][0]["blocks"][0]["runs"][0]["text"] == "写一")
+        .await;
+    assert_eq!(chat["rows"].as_array().unwrap().len(), 1);
+    assert_eq!(chat["readOnlyReason"], "window");
+    assert_eq!(chat["running"], true);
+
+    turn.text_delta("半");
+    phone
+        .hear(|it| it["from"] == 1 && it["rows"][0]["blocks"][0]["runs"][0]["text"] == "写一半")
+        .await;
+
+    // Kept, the same words are read from the checkpoint: still once, and still in place.
+    turn.finish_text();
+    let _ = turn.take();
+    computer
+        .runs_here(
+            "run-1",
+            "own",
+            &[asked("a", "问一句"), reply("b", "写一半")],
+        )
+        .await;
+    drop(turn);
+    phone.say(json!({"attach": "own"})).await;
+    let chat = phone
+        .hear(|it| it["rows"].as_array().is_some_and(|rows| rows.len() == 2))
+        .await;
+    assert_eq!(chat["rows"][0]["text"], "问一句");
+    assert_eq!(chat["rows"][1]["blocks"][0]["runs"][0]["text"], "写一半");
+}
+
+#[tokio::test]
+async fn a_conversation_a_window_runs_can_be_steered_once_this_host_runs_it() {
+    let asked = |id: &str, text: &str| {
+        let text = format!("<user_query>{text}</user_query>");
+        CanonicalMessage::text(id, Role::User, Origin::User, text)
+    };
+    let computer = Computer::start().await;
+    computer
+        .runs_here("run-0", "own", &[asked("a", "问一句")])
+        .await;
+    let mut agents = Agents::open(&computer.relay, vec![session("own")]);
+    let mut phone = computer.phone().await;
+    phone.say(json!({"attach": "own"})).await;
+    agents.attached("own").await;
+    let chat = phone.hear(|it| it["rows"][0]["text"] == "问一句").await;
+    assert_eq!(chat["readOnlyReason"], "window");
+    assert_eq!(
+        phone
+            .command(json!({"type": "send", "text": "先别动"}))
+            .await["code"],
+        "read_only"
+    );
+
+    // A turn of this conversation runs here, so this host is the one steering it from now on.
+    agents.event(
+        "own",
+        Event::TurnStarted(pb::AgentHostTurnStarted {
+            turn_id: "turn-1".into(),
+        }),
+    );
+    let chat = phone
+        .hear(|it| it["type"] == "chat" && it["readOnly"] == false)
+        .await;
+    assert_eq!(chat["readOnlyReason"], Value::Null);
+
+    phone
+        .say(json!({"command": {"type": "send", "text": "接着来"}}))
+        .await;
+    let (id, message) = agents
+        .called::<pb::SendAgentHostMessageRequest>("SendMessage")
+        .await;
+    assert_eq!(message.session_id, "own");
+    assert_eq!(message.text, "接着来");
+    agents.answer(
+        &id,
+        pb::SendAgentHostMessageResponse {
+            turn_id: "turn-2".into(),
+        },
+    );
+    let done = phone.hear_type("done").await;
+    assert_eq!(done["session"], "own");
+
+    // And it stays steerable once the phone reconnects.
+    phone.say(json!({"attach": "own"})).await;
+    agents.attached("own").await;
+    let chat = phone
+        .hear(|it| it["type"] == "chat" && it["session"] == "own" && it["readOnly"] == false)
+        .await;
+    assert_eq!(chat["readOnlyReason"], Value::Null);
 }
 
 #[tokio::test]

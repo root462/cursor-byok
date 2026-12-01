@@ -2,8 +2,8 @@
 pub(crate) mod account;
 mod app_info;
 mod ca;
-mod client_app_info;
 pub mod claude;
+mod client_app_info;
 pub mod codex;
 mod process;
 mod proxy;
@@ -23,8 +23,8 @@ use crate::{
 use self::{ca::CaManager, proxy::ProxyRuntime};
 
 pub use app_info::{detect_cursor_app, CursorAppInfo};
-pub use client_app_info::{detect_claude_app, detect_codex_app, ClientAppInfo};
 pub use claude::{get_claude_config_dir, ClaudeHarness, ClaudeHarnessStatus};
+pub use client_app_info::{detect_claude_app, detect_codex_app, ClientAppInfo};
 pub use codex::{get_codex_config_dir, CodexHarness, CodexHarnessStatus};
 pub use process::{
     is_codex_running, is_cursor_running, restart_codex, terminate_codex, terminate_codex_async,
@@ -149,8 +149,15 @@ impl CursorHarness {
         self.inner.proxy.lock().await.port()
     }
 
-    pub async fn cleanup_stale_settings(&self) -> Result<()> {
-        settings::clear_stale_managed_settings()
+    pub async fn restore_desktop(&self, address: SocketAddr) -> Result<()> {
+        self.set_backend_addr(address);
+        if self.inner.store.cursor_takeover_enabled().await?
+            && matches!(self.inner.ca.state()?, CaState::Ready)
+        {
+            self.enable(false).await
+        } else {
+            settings::clear_stale_managed_settings()
+        }
     }
 
     pub async fn status(&self) -> Result<CursorHarnessStatus> {
@@ -162,7 +169,7 @@ impl CursorHarness {
             && matches!(ca, CaState::Ready)
             && self.inner.backend_addr.read().is_some()
         {
-            self.enable().await?;
+            self.enable(true).await?;
         }
         let proxy = self.inner.proxy.lock().await;
         let proxy_url = proxy.url();
@@ -204,7 +211,7 @@ impl CursorHarness {
     ) -> Result<CursorHarnessStatus> {
         if enabled {
             self.inner.store.set_cursor_takeover_enabled(true).await?;
-            self.enable().await?;
+            self.enable(true).await?;
         } else {
             self.inner.store.set_cursor_takeover_enabled(false).await?;
             self.disable().await?;
@@ -223,7 +230,7 @@ impl CursorHarness {
         Ok(saved)
     }
 
-    async fn enable(&self) -> Result<()> {
+    async fn enable(&self, restart_cursor: bool) -> Result<()> {
         if !matches!(self.inner.ca.state()?, CaState::Ready) {
             return Err(Error::Config(
                 "initialize and trust the CA before enabling Cursor".into(),
@@ -241,7 +248,7 @@ impl CursorHarness {
             .map(settings::settings_match)
             .transpose()?
             .unwrap_or(false);
-        if !settings_applied {
+        if restart_cursor && !settings_applied {
             // Terminating Cursor only makes the freshly written http.proxy take effect
             // sooner; it is optional, so a failed probe or kill must not block takeover.
             if let Err(error) = process::terminate_cursor().await {

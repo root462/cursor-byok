@@ -1,5 +1,10 @@
 //! What a phone can see of, and do with, the conversations in Cursor's Agents Window.
-use std::{collections::BTreeMap, sync::Arc, time::Duration};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::PathBuf,
+    sync::Arc,
+    time::Duration,
+};
 
 use futures_util::{Stream, StreamExt};
 use prost::Message;
@@ -15,12 +20,14 @@ use crate::{
         watch_agent_host_sessions_event,
     },
     cursor::transport::MessageModes,
+    store::Store,
     Error, Result,
 };
 
 use super::{
+    kept::Kept,
     relay::Relay,
-    ssh::{Kept, SshChat, SshChats},
+    ssh::{SshChat, SshChats},
     transcript::file_name,
 };
 
@@ -36,6 +43,9 @@ pub(super) struct Sessions {
     relay: Relay,
     modes: MessageModes,
     ssh: SshChats,
+    store: Store,
+    /// Cursor's own state, which names the projects its Agents Window no longer lists.
+    cursor: Option<PathBuf>,
     /// Approval kinds the phone said "always" to, by session.
     always: Arc<std::sync::Mutex<BTreeMap<String, std::collections::HashSet<&'static str>>>>,
 }
@@ -70,6 +80,10 @@ pub(super) struct Overview {
 struct Open {
     workspaces: Vec<String>,
     sessions: BTreeMap<String, pb::AgentHostSession>,
+    /// When what this server kept of each conversation last changed: the stream above lags it.
+    times: BTreeMap<String, i64>,
+    /// Projects Cursor's Agents Window no longer lists: the phone lists the same ones.
+    removed: BTreeSet<String>,
     /// Cursor keeps these from remote control; they can only be read.
     ssh: Vec<SshChat>,
 }
@@ -134,7 +148,11 @@ impl Overview {
             return json!({"reachable": false, "workspaces": []});
         };
         let mut listed: BTreeMap<String, Listed> = BTreeMap::new();
-        for path in &open.workspaces {
+        for path in open
+            .workspaces
+            .iter()
+            .filter(|path| !open.removed.contains(*path))
+        {
             listed.entry(path.clone()).or_default().path = path;
         }
         // A subagent's session is part of the conversation that started it.
@@ -142,15 +160,26 @@ impl Overview {
             let Some(path) = workspace_path(session.workspace.as_ref()) else {
                 continue;
             };
+            // A project taken out of the Agents Window is not listed anywhere else either.
+            if open.removed.contains(path) {
+                continue;
+            }
             let workspace = listed.entry(path.into()).or_default();
             workspace.path = path;
+            // Cursor reports a session it did not write as it last knew it: what this server kept is newer.
+            let updated = updated_ms(session).max(
+                open.times
+                    .get(&session.session_id)
+                    .copied()
+                    .unwrap_or_default(),
+            );
             workspace.chats.push((
-                updated_ms(session),
+                updated,
                 json!({
                     "id": session.session_id,
                     "label": session.title.clone().unwrap_or_default(),
                     "state": state(session),
-                    "updatedAt": updated_ms(session),
+                    "updatedAt": updated,
                 }),
             ));
         }
@@ -222,11 +251,19 @@ fn state(session: &pb::AgentHostSession) -> &'static str {
 }
 
 impl Sessions {
-    pub fn new(relay: Relay, modes: MessageModes, ssh: SshChats) -> Self {
+    pub fn new(
+        relay: Relay,
+        modes: MessageModes,
+        ssh: SshChats,
+        store: Store,
+        cursor: Option<std::path::PathBuf>,
+    ) -> Self {
         Self {
             relay,
             modes,
             ssh,
+            store,
+            cursor,
             always: Default::default(),
         }
     }
@@ -317,6 +354,16 @@ impl Sessions {
                 }
                 _ = refresh.tick() => {
                     open.workspaces = self.workspaces().await?;
+                    match self.store.conversation_times().await {
+                        Ok(times) => open.times = times,
+                        Err(error) => tracing::warn!(%error, "cannot read when conversations changed"),
+                    }
+                    if let Some(cursor) = &self.cursor {
+                        match super::projects::removed(cursor).await {
+                            Ok(removed) => open.removed = removed,
+                            Err(error) => tracing::warn!(%error, "cannot read the removed projects"),
+                        }
+                    }
                     match self.ssh.list().await {
                         Ok(chats) => open.ssh = chats,
                         // Those of this computer are still worth showing.

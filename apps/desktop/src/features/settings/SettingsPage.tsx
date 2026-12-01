@@ -22,7 +22,7 @@ import { useMessage } from "../../shared/ui/message";
 import { appStore, useAppStore } from "../../shared/store/appStore";
 import styles from "./SettingsPage.module.scss";
 
-type SettingsCategory = "general" | "network" | "tab" | "features" | "data";
+type SettingsCategory = "general" | "network" | "tab" | "features" | "remote" | "data";
 
 export function SettingsPage() {
   const { detailed, ports } = useAppStore();
@@ -139,6 +139,7 @@ export function SettingsPage() {
     { id: "network", label: t("网络与接口") },
     { id: "tab", label: t("TAB 配置") },
     { id: "features", label: t("功能与计费") },
+    { id: "remote", label: t("手机遥控") },
     { id: "data", label: t("数据与存储") },
   ];
 
@@ -155,7 +156,7 @@ export function SettingsPage() {
         <div className={styles.portFields}>
           {editingPorts ? <><FormField
             label={t("代理端口")}
-            hint={t("Cursor 使用的本地代理端口；填写 0 时启动时随机选择。")}
+            hint={t("Grok Build 使用的本地代理端口；填写 0 时启动时随机选择。")}
           >
             <TextInput
               type="number"
@@ -265,7 +266,7 @@ export function SettingsPage() {
             {languageCard}
           </div>
           <Tabs ariaLabel={t("本机应用")} items={[
-            { value: "cursor", label: "Cursor", content: <CursorAppCard /> },
+            { value: "cursor", label: "Grok Build", content: <CursorAppCard /> },
             { value: "codex", label: "Codex Desktop", content: <ClientAppCard key="codex" client="codex" /> },
             { value: "claude", label: "Claude CLI", content: <ClientAppCard key="claude" client="claude" /> },
           ]} />
@@ -294,11 +295,11 @@ export function SettingsPage() {
       )}
       {category === "features" && (
         <>
-          <RemoteControlCard />
           <CommitSettingsCard />
           <PricingSettingsCard />
         </>
       )}
+      {category === "remote" && <RemoteControlCard />}
       {category === "data" && (
         <div className={styles.twoColumnGrid}>
           {observationCard}

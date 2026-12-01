@@ -53,7 +53,7 @@ function usageTooltip(call: LlmCall): ReactNode {
 
 /** 调用来源的展示名；未识别的来源原样显示，避免新增客户端时丢失信息。 */
 export function clientLabel(client: UsageClient | string): string {
-  if (client === "cursor") return "Cursor";
+  if (client === "cursor") return "Grok Build";
   if (client === "codex") return "Codex";
   if (client === "claude") return "Claude CLI";
   if (client === "external_api") return t("外部 API");
@@ -191,7 +191,7 @@ export function createCallColumns(onDetails: (call: LlmCall) => void): CallColum
       column: {
         key: "call_kind",
         header: t("调用类型"),
-        render: (call) => call.call_kind === "cursor_official" ? t("Cursor 官方") : "LLM",
+        render: (call) => call.call_kind === "cursor_official" ? t("Grok Build 官方") : "LLM",
       },
     },
     {
@@ -211,7 +211,7 @@ export function createCallColumns(onDetails: (call: LlmCall) => void): CallColum
       column: {
         key: "route",
         header: t("路由"),
-        render: (call) => call.route === "cursor_official" ? t("Cursor 官方") : "BYOK",
+        render: (call) => call.route === "cursor_official" ? t("Grok Build 官方") : "BYOK",
       },
     },
     {

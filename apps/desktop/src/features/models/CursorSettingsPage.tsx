@@ -47,7 +47,7 @@ export function CursorSettingsPage() {
   const activeModelTests = useRef(new Map<string, { testId: string; controller: AbortController; cancelling: boolean }>());
   const caReady = cursorHarness?.ca === "ready";
   const cursorTakenOver = cursorHarness?.settings_applied ?? false;
-  const takeoverLabel = cursorTakenOver ? t("关闭接管Cursor") : t("开启接管Cursor");
+  const takeoverLabel = cursorTakenOver ? t("关闭接管Grok Build") : t("开启接管Grok Build");
   const testTargets = models.map((model) => ({ model_hash: model.model_hash, display_name: model.display_name }));
   const providerGroups = cursorModelGroups(models, "provider");
   const typeGroups = cursorModelGroups(models, "type");
@@ -351,7 +351,7 @@ export function CursorSettingsPage() {
     ]} />
     <ConfirmDialog
       open={confirmDisableTakeover}
-      title={t("关闭接管 Cursor？")}
+      title={t("关闭接管 Grok Build？")}
       cancelLabel={t("否")}
       confirmLabel={t("是")}
       onCancel={() => setConfirmDisableTakeover(false)}
@@ -360,7 +360,7 @@ export function CursorSettingsPage() {
         void appStore.setCursorEnabled(false, true);
       }}
     >
-      <p>{t("检测到 Cursor 正在运行，关闭接管将会退出 Cursor。是否确认关闭接管并退出？")}</p>
+      <p>{t("检测到 Grok Build 正在运行，关闭接管将会退出 Grok Build。是否确认关闭接管并退出？")}</p>
     </ConfirmDialog>
     <Modal fullHeight open={draft !== null} title={editing ? t("编辑模型") : t("添加模型")} busy={cursorBusy || savingAndTesting} onClose={() => { if (editing && editorTesting) void cancelModelTest(editing.model_hash); setDraft(null); setEditing(null); }} onSubmit={() => void save()} submitLabel={t("保存")} secondaryAction={<button type="button" className={controls.secondary} disabled={cursorBusy || savingAndTesting} onClick={() => void (editorTesting && editing ? cancelModelTest(editing.model_hash) : saveAndTest())}>{savingAndTesting ? t("处理中…") : editorTesting ? t("取消测试") : t("保存并测试")}</button>}>
       {draft && <>
@@ -380,7 +380,7 @@ export function CursorSettingsPage() {
     </ConfirmDialog>
     <Modal open={settingsGroup !== null} title={t("分组设置")} busy={groupSettingsBusy || cursorBusy} onClose={() => setSettingsGroup(null)} onSubmit={() => void saveGroupSettings()} submitLabel={t("保存")}>
       {settingsGroup && <div className={styles.editor}>
-        <FormField label={t("分组名称")} hint={t("应用于该分组下的全部模型，并作为 Cursor 模型选择器中的徽章标签；清空则恢复显示服务器域名。")}>
+        <FormField label={t("分组名称")} hint={t("应用于该分组下的全部模型，并作为 Grok Build 模型选择器中的徽章标签；清空则恢复显示服务器域名。")}>
           <TextInput placeholder={settingsGroup.key} value={groupNameDraft} onChange={(event) => setGroupNameDraft(event.target.value)} />
         </FormField>
         <FormField label={t("服务器地址")} hint={t("修改后应用于该分组下的全部模型；留空保持各模型现有配置不变。")}>

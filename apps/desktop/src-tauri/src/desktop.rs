@@ -465,7 +465,10 @@ pub fn run() -> ExitCode {
     let started_by_autostart = std::env::args_os().any(|arg| arg == AUTOSTART_ARG);
 
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![open_terminal_with_command, pick_directory])
+        .invoke_handler(tauri::generate_handler![
+            open_terminal_with_command,
+            pick_directory
+        ])
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if !args.iter().any(|arg| arg == AUTOSTART_ARG) {
                 let _ = open_main_window(app);
@@ -498,7 +501,11 @@ pub fn run() -> ExitCode {
             let server = server.merge_router(frontend::router(app.handle().clone()));
             let listener = tauri::async_runtime::block_on(server.bind())?;
             let address = listener.local_addr()?;
-            tauri::async_runtime::block_on(server.harness().cleanup_stale_settings())?;
+            if let Err(error) =
+                tauri::async_runtime::block_on(server.harness().restore_desktop(address))
+            {
+                tracing::warn!(%error, "could not restore Cursor takeover on startup");
+            }
             let desktop_settings =
                 tauri::async_runtime::block_on(server.store().desktop_settings())
                     .unwrap_or_default();

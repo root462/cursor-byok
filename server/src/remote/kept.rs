@@ -4,13 +4,25 @@ use std::collections::HashMap;
 use serde_json::Value;
 
 use crate::model::{
-    CanonicalMessage, ContentPart, MessageContent, Role, ToolCallContent, ToolResultContent,
+    CanonicalMessage, CheckpointId, ContentPart, MessageContent, Role, ToolCallContent,
+    ToolResultContent,
 };
 
-use super::transcript::{file_name, tail, Todo, ToolView, Transcript};
+use super::{
+    models::Model,
+    transcript::{file_name, tail, Todo, ToolView, Transcript},
+};
 
 /// As for Cursor's own: older turns have no use on a phone.
 const TURNS: usize = 40;
+
+/// A conversation as far as it was kept, and where that was.
+pub(super) struct Kept {
+    pub checkpoint: CheckpointId,
+    pub running: bool,
+    pub transcript: Transcript,
+    pub model: Option<Model>,
+}
 
 pub(super) fn transcript(messages: &[CanonicalMessage], running: bool) -> Transcript {
     let mut transcript = Transcript::default();

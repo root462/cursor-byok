@@ -120,6 +120,8 @@ impl Provider for AnthropicProvider {
             let mut thinking_blocks = Vec::new();
             let mut finish = None;
             let mut saw_tool = false;
+            let mut refused = false;
+            let mut wrote = false;
             let mut terminal = false;
             let mut final_usage = None::<Usage>;
             while let Some(event) = tokio::select! {
@@ -141,6 +143,7 @@ impl Provider for AnthropicProvider {
                         merge_usage(final_usage.get_or_insert_default(), anthropic_usage(usage));
                     },
                     "content_block_start" => {
+                        wrote = true;
                         let index = required_u64(&value, "index")? as usize;
                         let block = value.get("content_block").unwrap_or(&Value::Null);
                         let kind = required_string(block, "type")?;
@@ -165,6 +168,7 @@ impl Provider for AnthropicProvider {
                         }
                     }
                     "content_block_delta" => {
+                        wrote = true;
                         let index = required_u64(&value, "index")? as usize;
                         let delta = value.get("delta").unwrap_or(&Value::Null);
                         let delta_kind = required_string(delta, "type")?;
@@ -208,7 +212,17 @@ impl Provider for AnthropicProvider {
                         if let Some(usage) = value.get("usage") {
                             merge_usage(final_usage.get_or_insert_default(), anthropic_usage(usage));
                         }
-                        finish = match value.pointer("/delta/stop_reason").and_then(Value::as_str) {
+                        let reason = value.pointer("/delta/stop_reason").and_then(Value::as_str);
+                        // With nothing written the prompt itself did not fit: a
+                        // failure the engine compacts for, not an empty answer.
+                        if reason == Some("model_context_window_exceeded") && !wrote {
+                            Err(Error::Provider(
+                                "Anthropic stopped with model_context_window_exceeded before writing anything: the prompt does not fit the model's context window".into(),
+                            ))?;
+                        }
+                        refused |= reason == Some("refusal");
+                        finish = match reason {
+
                             Some("tool_use") => Some(FinishReason::ToolUse),
                             Some("max_tokens" | "model_context_window_exceeded") => Some(FinishReason::Length),
                             Some("end_turn" | "stop_sequence" | "pause_turn" | "refusal") => Some(FinishReason::Stop),
@@ -234,13 +248,7 @@ impl Provider for AnthropicProvider {
                         if let Some(usage) = final_usage {
                             yield ModelEvent::Usage(usage);
                         }
-                        let finish = match finish {
-                            Some(FinishReason::Length) => FinishReason::Length,
-                            _ if saw_tool => FinishReason::ToolUse,
-                            Some(finish) => finish,
-                            None => FinishReason::Stop,
-                        };
-                        yield ModelEvent::Done(finish);
+                        yield ModelEvent::Done(final_finish(finish, saw_tool, refused)?);
                     }
                     _ => {}
                 }
@@ -259,19 +267,34 @@ impl Provider for AnthropicProvider {
                 }
                 if let Some(usage) = final_usage { yield ModelEvent::Usage(usage); }
                 terminal = true;
-                let finish = match finish {
-                    Some(FinishReason::Length) => FinishReason::Length,
-                    _ if saw_tool => FinishReason::ToolUse,
-                    Some(finish) => finish,
-                    None => FinishReason::Stop,
-                };
-                yield ModelEvent::Done(finish);
+                yield ModelEvent::Done(final_finish(finish, saw_tool, refused)?);
             }
             if !terminal {
                 Err(Error::Provider("Anthropic stream ended without message_stop".into()))?;
             }
         })
     }
+}
+
+fn final_finish(
+    finish: Option<FinishReason>,
+    saw_tool: bool,
+    refused: bool,
+) -> Result<FinishReason> {
+    if refused {
+        return if saw_tool {
+            Err(Error::ProviderRefusal(
+                "Anthropic refused the tool turn".into(),
+            ))
+        } else {
+            Ok(FinishReason::Stop)
+        };
+    }
+    Ok(match finish {
+        Some(FinishReason::Length) => FinishReason::Length,
+        _ if saw_tool => FinishReason::ToolUse,
+        reason => reason.unwrap_or(FinishReason::Stop),
+    })
 }
 
 fn close_anthropic_block(
@@ -355,15 +378,12 @@ fn anthropic_messages(messages: &[ProjectedMessage]) -> Result<Vec<Value>> {
                 } else {
                     Value::Array(anthropic_parts(&Role::User, &result.provider_parts)?)
                 };
-                push_anthropic(
-                    &mut output,
-                    "user",
-                    vec![json!({
-                        "type": "tool_result",
-                        "tool_use_id": result.call_id,
-                        "content": content,
-                    })],
-                );
+                let mut block =
+                    json!({"type":"tool_result", "tool_use_id":result.call_id,"content":content});
+                if result.is_error {
+                    block["is_error"] = Value::Bool(true);
+                }
+                push_anthropic(&mut output, "user", vec![block]);
             }
             ProjectedContent::Assistant {
                 text,
@@ -505,6 +525,151 @@ pub(crate) fn anthropic_usage(value: &Value) -> Usage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{ModelRequest, ModelSpec, PromptSpec};
+    use axum::{routing::post, Router};
+    use tokio_util::sync::CancellationToken;
+
+    fn fixture_provider(request_url: String) -> AnthropicProvider {
+        AnthropicProvider::new(
+            reqwest::Client::builder().no_proxy().build().unwrap(),
+            ProviderConfig {
+                kind: crate::config::ProviderKind::Anthropic,
+                request_url,
+                api_key: "test".into(),
+                custom_headers: Default::default(),
+                max_output_tokens: Some(512),
+                request_timeout: std::time::Duration::from_secs(2),
+                allowed_body_fields: None,
+            },
+        )
+    }
+
+    fn fixture_invocation() -> ModelInvocation {
+        ModelInvocation {
+            call_id: "call".into(),
+            run_id: "run".into(),
+            conversation_id: "thread".into(),
+            provider_call_index: 0,
+            request: ModelRequest {
+                model: ModelSpec::new("fixture"),
+                prompt: PromptSpec {
+                    instructions: "system".into(),
+                    tools: vec![crate::model::ToolDefinition {
+                        name: "Read".into(),
+                        description: "Read test fixtures".into(),
+                        parameters: json!({"type":"object"}),
+                    }],
+                },
+                history: vec![ProjectedMessage {
+                    message_id: "u".into(),
+                    role: Role::User,
+                    content: ProjectedContent::Parts(vec![ContentPart::Text {
+                        text: "read two fixtures".into(),
+                    }]),
+                }],
+            },
+        }
+    }
+
+    fn sse(events: &[Value]) -> String {
+        events
+            .iter()
+            .map(|event| format!("data: {event}\n\n"))
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn an_anthropic_refusal_never_authorizes_buffered_tools() {
+        let replies = stream_reply(vec![
+            json!({"type":"message_start"}),
+            json!({"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"call-1","name":"Read","input":{}}}),
+            json!({"type":"content_block_stop","index":0}),
+            json!({"type":"message_delta","delta":{"stop_reason":"refusal"}}),
+            json!({"type":"message_stop"}),
+        ]).await;
+        let (tx, _rx) = tokio::sync::mpsc::channel(32);
+        let result = crate::run::consume_model_cycle(
+            Box::pin(futures_util::stream::iter(replies)),
+            &tx,
+            &CancellationToken::new(),
+        )
+        .await;
+        let failure = result.unwrap_err();
+        assert!(matches!(
+            failure.failure,
+            crate::run::RunFailure::ProviderRefusal(_)
+        ));
+        assert!(!failure.retryable);
+    }
+
+    async fn stream_reply(events: Vec<Value>) -> Vec<Result<ModelEvent>> {
+        let app = Router::new().route(
+            "/v1/messages",
+            post(move || {
+                let events = events.clone();
+                async move { ([("content-type", "text/event-stream")], sse(&events)) }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/v1/messages", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let replies = fixture_provider(url)
+            .stream(fixture_invocation(), CancellationToken::new())
+            .collect::<Vec<_>>()
+            .await;
+        server.abort();
+        replies
+    }
+
+    /// A gateway that cannot fit the prompt answers 200 with no content and
+    /// this stop reason (GLM through Magpie does). Read as a truncated answer,
+    /// the run failed with nothing to show, Cursor resumed it with the same
+    /// prompt, and the conversation was wedged; read as an overflow, the engine
+    /// compacts and tries again.
+    #[tokio::test]
+    async fn a_prompt_the_window_cannot_hold_is_reported_as_an_overflow() {
+        let replies = stream_reply(vec![
+            json!({"type":"message_start","message":{"usage":{"input_tokens":0}}}),
+            json!({"type":"message_delta","delta":{"stop_reason":"model_context_window_exceeded"},"usage":{"output_tokens":0}}),
+            json!({"type":"message_stop"}),
+        ])
+        .await;
+        let error = replies
+            .into_iter()
+            .find_map(Result::err)
+            .expect("an empty overflow stop must fail the call");
+        // The run engine compacts on a provider failure naming this reason.
+        let Error::Provider(message) = &error else {
+            panic!("overflow must be a provider failure, got {error:?}");
+        };
+        assert!(
+            message.contains("model_context_window_exceeded"),
+            "the reason must reach the engine: {message}"
+        );
+    }
+
+    /// Hitting the window after some output is a truncated answer: the text
+    /// already shown stays, as with `max_tokens`.
+    #[tokio::test]
+    async fn an_answer_cut_off_by_the_window_keeps_what_was_written() {
+        let replies = stream_reply(vec![
+            json!({"type":"message_start","message":{"usage":{"input_tokens":5}}}),
+            json!({"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}),
+            json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"partial"}}),
+            json!({"type":"content_block_stop","index":0}),
+            json!({"type":"message_delta","delta":{"stop_reason":"model_context_window_exceeded"},"usage":{"output_tokens":1}}),
+            json!({"type":"message_stop"}),
+        ])
+        .await;
+        let done = replies
+            .into_iter()
+            .map(|reply| reply.expect("a truncated answer is not an error"))
+            .find_map(|event| match event {
+                ModelEvent::Done(reason) => Some(reason),
+                _ => None,
+            });
+        assert_eq!(done, Some(FinishReason::Length));
+    }
 
     #[test]
     fn cached_tokens_are_included_once_in_anthropic_context_input() {

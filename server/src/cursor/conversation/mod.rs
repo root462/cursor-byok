@@ -2,6 +2,7 @@
 
 mod command;
 mod delivery;
+mod live;
 mod output;
 mod pending;
 mod registry;
@@ -9,6 +10,7 @@ mod runtime;
 
 pub use command::*;
 pub use delivery::*;
+pub use live::*;
 pub(crate) use output::*;
 pub(crate) use pending::*;
 pub use registry::*;

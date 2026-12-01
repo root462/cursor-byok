@@ -12,12 +12,17 @@
   <body data-view="gate" data-tab="home">
     <div id="gate"></div>
     <section id="home" class="page">
-      <header class="page-head">
-        <h1><button id="scope" type="button"><span class="scope-names"><span id="home-title"></span><small id="home-computer"></small></span></button></h1>
-        <div class="page-actions">
+      <header class="page-head home-head">
+        <div class="home-heading">
+          <h1 id="home-title"></h1>
+          <div class="page-actions">
+            <button id="home-group" class="plain" type="button"></button>
+            <button id="home-new" class="plain" type="button"></button>
+          </div>
+        </div>
+        <div class="home-context">
+          <button id="scope" type="button"><span id="home-computer"></span></button>
           <button id="home-line" class="line" type="button"></button>
-          <button id="home-group" class="plain" type="button"></button>
-          <button id="home-new" class="plain" type="button"></button>
         </div>
       </header>
       <div class="page-body">

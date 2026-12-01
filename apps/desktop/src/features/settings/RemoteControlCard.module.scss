@@ -1,5 +1,10 @@
 @use "../../styles/typography" as type;
 
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
 .content {
   display: flex;
   flex-direction: column;
@@ -49,12 +54,22 @@
   gap: 12px;
 }
 
+.devices {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-block-start: 1px solid var(--vscode-widget-border);
+  padding-block-start: 12px;
+}
+
 .pairing {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 16px;
+  min-width: 0;
 
   img {
+    align-self: center;
     width: 200px;
     height: 200px;
     flex-shrink: 0;
@@ -70,9 +85,24 @@
   }
 }
 
+.pairingLink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  button {
+    flex-shrink: 0;
+  }
+}
+
 @media (max-width: 680px) {
-  .row,
-  .pairing {
+  .row {
     align-items: flex-start;
     flex-direction: column;
   }
@@ -83,9 +113,5 @@
 
   .relay {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .pairing img {
-    align-self: center;
   }
 }

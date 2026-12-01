@@ -13,7 +13,7 @@ use tokio::sync::{mpsc, Mutex, Notify};
 
 use crate::{
     cursor::{
-        conversation::ConversationRegistry,
+        conversation::{ConversationRegistry, LiveTurns},
         prompting::PromptCompiler,
         services::{
             observability::CursorTraceService, runtime_compatibility::RuntimeCompatibility,
@@ -46,6 +46,7 @@ struct RegistryInner {
     web_cache: WebCache,
     plugins: Option<PluginRegistry>,
     conversations: ConversationRegistry,
+    live: LiveTurns,
 }
 
 #[derive(Clone)]
@@ -136,6 +137,7 @@ impl TransportRegistry {
         plugins: Option<PluginRegistry>,
         local_rules_dir: Option<std::path::PathBuf>,
     ) -> Self {
+        let live = LiveTurns::default();
         Self {
             inner: Arc::new(RegistryInner {
                 local: Mutex::new(HashMap::new()),
@@ -152,7 +154,9 @@ impl TransportRegistry {
                     compiler,
                     web_cache.clone(),
                     local_rules_dir,
+                    live.clone(),
                 ),
+                live,
                 store,
                 web_cache,
                 plugins,
@@ -191,6 +195,11 @@ impl TransportRegistry {
 
     pub fn store(&self) -> &Store {
         &self.inner.store
+    }
+
+    /// What the turns running here have written but not yet kept.
+    pub fn live(&self) -> &LiveTurns {
+        &self.inner.live
     }
 
     pub fn trace(

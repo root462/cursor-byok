@@ -1,4 +1,6 @@
 //! Creates, loads, and updates Conversations.
+use std::collections::BTreeMap;
+
 use sqlx::{Row, Sqlite, Transaction};
 
 use crate::{
@@ -25,6 +27,17 @@ impl Store {
             current_checkpoint_id: CheckpointId(row.get(0)),
             active_run_id: row.get::<Option<String>, _>(1).map(RunId),
         }))
+    }
+
+    /// When each conversation this server ran last changed, by conversation id.
+    pub(crate) async fn conversation_times(&self) -> Result<BTreeMap<String, i64>> {
+        let rows = sqlx::query("SELECT conversation_id, updated_at_ms FROM conversations")
+            .fetch_all(&self.pool)
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| (row.get(0), row.get(1)))
+            .collect())
     }
 
     pub(crate) async fn last_model(

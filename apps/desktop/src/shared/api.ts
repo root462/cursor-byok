@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import type { CommitPromptLocale, Locale } from "../i18n/runtime";
 
 export type ModelType = "openai" | "anthropic";
@@ -725,9 +726,16 @@ export const api = {
     await invoke("open_terminal_with_command", { command });
   },
   copyCursorText: async (text: string) => {
-    if (!packagedDesktop) throw new Error(t("请在桌面应用中复制到系统剪贴板"));
-    const { writeText } = await import("@tauri-apps/plugin-clipboard-manager");
-    await writeText(text);
+    try {
+      if (isTauri()) {
+        const { writeText } = await import("@tauri-apps/plugin-clipboard-manager");
+        await writeText(text);
+      } else {
+        await navigator.clipboard.writeText(text);
+      }
+    } catch (cause) {
+      throw new Error(t("无法访问系统剪贴板，请检查应用权限"), { cause });
+    }
   },
   /** 打开系统文件夹选择框；用户取消返回 `null`。 */
   pickDirectory: async (): Promise<string | null> => {
@@ -761,6 +769,16 @@ export const api = {
   setPorts: (settings: PortSettings) => request<PortSettings>("/settings/ports", { method: "PUT", body: JSON.stringify(settings) }),
   externalApiSettings: () => request<ExternalApiSettings>("/settings/external-api"),
   setExternalApiSettings: (settings: ExternalApiSettings) => request<ExternalApiSettings>("/settings/external-api", { method: "PUT", body: JSON.stringify(settings) }),
+  downloadAndroidApk: async () => {
+    const url = await request<string | null>("/remote/android-apk");
+    if (!url) return false;
+    if (packagedDesktop) {
+      await request<void>("/desktop/open-external-url", { method: "POST", body: JSON.stringify({ url }) });
+    } else {
+      window.location.assign(url);
+    }
+    return true;
+  },
   remote: () => request<RemoteStatus>("/remote"),
   setRemote: (enabled: boolean) => request<RemoteStatus>("/remote", { method: "PUT", body: JSON.stringify({ enabled }) }),
   setRemoteRelay: (relay: RelaySettings) => request<RemoteStatus>("/remote/relay", { method: "PUT", body: JSON.stringify(relay) }),

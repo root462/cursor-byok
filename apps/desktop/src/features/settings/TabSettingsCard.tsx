@@ -178,7 +178,7 @@ export function TabSettingsCard() {
         <div className={styles.row}>
           <div className={styles.description}>
             <strong>{t("TAB 选择")}</strong>
-            <small>{t("控制 Cursor TAB 相关接口的连接方式。")}</small>
+            <small>{t("控制 Grok Build TAB 相关接口的连接方式。")}</small>
           </div>
           <div className={styles.control}><Select
             value={tabDraft.mode}
@@ -191,7 +191,7 @@ export function TabSettingsCard() {
           <div className={styles.row}>
             <div className={styles.description}>
               <strong>{t("TAB 服务地址")}</strong>
-              <small>{t("原接口路径会追加到此服务地址；该地址需实现 Cursor TAB 协议，普通对话接口无法替代。")}</small>
+              <small>{t("原接口路径会追加到此服务地址；该地址需实现 Grok Build TAB 协议，普通对话接口无法替代。")}</small>
             </div>
             <div className={styles.control}>
               <TextInput
@@ -226,7 +226,7 @@ export function TabSettingsCard() {
               <strong>{t("TAB 模型")}</strong>
               <small>{tabDraft.mode === "local"
                 ? t("由本机已配置的模型直接生成补全（含已启用插件模型），不再经过外部 TAB 服务。")
-                : t("写入 TAB 请求的模型名；点「获取模型」读取该服务支持的模型，也可直接填写。留空时沿用 Cursor 自己选择的模型。")}</small>
+                : t("写入 TAB 请求的模型名；点「获取模型」读取该服务支持的模型，也可直接填写。留空时沿用 Grok Build 自己选择的模型。")}</small>
             </div>
             <div className={styles.control}>
               <Combobox
@@ -261,7 +261,7 @@ export function TabSettingsCard() {
         </div>}
         {tabSettings && tabSettings.mode !== "direct" && <div className={styles.row}>
           <strong>{t("TAB 模型")}</strong>
-          <span className={styles.value}>{tabSettings.model ? (modelLabels[tabSettings.model] ?? tabSettings.model) : t("沿用 Cursor 自己选择的模型")}</span>
+          <span className={styles.value}>{tabSettings.model ? (modelLabels[tabSettings.model] ?? tabSettings.model) : t("沿用 Grok Build 自己选择的模型")}</span>
         </div>}
         {tabSettings?.mode === "custom" && <div className={styles.row}>
           <strong>{t("访问密钥")}</strong>

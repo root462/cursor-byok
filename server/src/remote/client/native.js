@@ -13,7 +13,9 @@ export async function route() {
   return direct === null ? null : direct ? "direct" : "relay";
 }
 
-export const version = () => tauri.app.getVersion();
+export const version = () => tauri.core.invoke("app_version");
+export const checkUpdate = () => tauri.core.invoke("check_update");
+export const openUpdate = (version) => tauri.core.invoke("open_update", { version });
 
 /** The phone's own bars take the page's color. */
 export const paintBars = (color, light) => globalThis.Bars?.paint(color, light);

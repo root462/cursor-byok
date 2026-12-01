@@ -769,6 +769,7 @@ fn spawn_run_request(
         registry
             .activate(conversation_id.clone(), run_id.clone(), run_handle.clone())
             .await;
+        let base_checkpoint = prepared.base_checkpoint_id;
         let cancellation = run_handle.cancellation();
         let engine = RunEngine::new(dependencies.store.clone(), dependencies.provider.clone());
         let core_run = tokio::spawn(async move { engine.run(prepared, port, cancellation).await });
@@ -781,6 +782,7 @@ fn spawn_run_request(
             registry.clone(),
             ConversationOutputDependencies {
                 superseded: generation.superseded.clone(),
+                base_checkpoint,
                 tools: generation.tools.clone(),
                 results,
                 runtime_actions,

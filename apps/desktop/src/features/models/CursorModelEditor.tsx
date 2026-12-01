@@ -193,9 +193,9 @@ export function CursorModelEditor({ draft, modelOptions, discovering, zcodePlugi
 
       <FormField label={t("模型名称")} hint={t("可以直接输入模型标识，也可以读取接口返回的模型列表。")}><Combobox ref={modelCombobox} value={draft.model.model_id} options={combinedOptions} placeholder="gpt-5" append={<Button className={styles.discoverButton} disabled={discovering || !canDiscover} onClick={() => void discoverModels()}>{discovering ? t("获取中…") : t("获取模型")}</Button>} onChange={(model_id) => setModel({ model_id, display_name: draft.model.display_name || model_id })} /></FormField>
       <FormField label={t("显示名称")} hint={t("仅用于界面展示，不会改变发送给模型服务的模型名称。")}> <TextInput placeholder={t("例如：主力模型")} value={draft.model.display_name} onChange={(event) => setModel({ display_name: event.target.value })} /></FormField>
-      <FormField className={styles.fullWidth} label={t("备注")} hint={target === "cursor" ? t("显示在 Cursor 模型标签和说明中，建议不超过 5 个字。") : t("模型备注信息")}> <TextInput placeholder={t("请输入模型备注")} value={draft.model.tooltip_data} onChange={(event) => setModel({ tooltip_data: event.target.value })} />{target === "cursor" && modelNoteTooLong(draft.model.tooltip_data) && <span className={styles.noteWarning} role="status">{t("备注建议不超过 5 个字，以免标签过长。")}</span>}</FormField>
+      <FormField className={styles.fullWidth} label={t("备注")} hint={target === "cursor" ? t("显示在 Grok Build 模型标签和说明中，建议不超过 5 个字。") : t("模型备注信息")}> <TextInput placeholder={t("请输入模型备注")} value={draft.model.tooltip_data} onChange={(event) => setModel({ tooltip_data: event.target.value })} />{target === "cursor" && modelNoteTooLong(draft.model.tooltip_data) && <span className={styles.noteWarning} role="status">{t("备注建议不超过 5 个字，以免标签过长。")}</span>}</FormField>
 
-      <FormField label={t("上下文窗口")} hint={target === "cursor" ? t("对应 Cursor 中的 Context 选项。") : target === "claude" ? t("限制 Claude CLI 会话最大上下文 Token 数。") : t("写入 Codex 模型目录的 context_window。")}>
+      <FormField label={t("上下文窗口")} hint={target === "cursor" ? t("对应 Grok Build 中的 Context 选项。") : target === "claude" ? t("限制 Claude CLI 会话最大上下文 Token 数。") : t("写入 Codex 模型目录的 context_window。")}>
         <Select
           ariaLabel={t("上下文窗口")}
           value={contextSelectValue}

@@ -1,7 +1,10 @@
 //! Buffers Conversation steps that have not yet been persisted.
 use std::time::Duration;
 
-use crate::cursor::{protocol::proto::agent::v1 as pb, tools::tool_call_result::ToolCompletion};
+use crate::{
+    cursor::{protocol::proto::agent::v1 as pb, tools::tool_call_result::ToolCompletion},
+    model::CheckpointId,
+};
 
 #[derive(Default)]
 pub struct PendingSteps {
@@ -17,7 +20,38 @@ pub struct StepBuffer {
     thinking: String,
 }
 
+/// What has been written but not yet kept, as a phone shows it while the turn runs.
+#[derive(Clone, Default, PartialEq)]
+pub struct LiveSteps {
+    /// The checkpoint the turn started from: what was kept of the conversation before it.
+    pub base: Option<CheckpointId>,
+    pub steps: Vec<pb::ConversationStep>,
+    pub text: String,
+    pub thinking: String,
+}
+
+impl LiveSteps {
+    pub fn is_empty(&self) -> bool {
+        self.steps.is_empty() && self.text.is_empty() && self.thinking.is_empty()
+    }
+}
+
 impl StepBuffer {
+    /// Whether anything of the turn has been written yet.
+    pub fn is_empty(&self) -> bool {
+        self.steps.is_empty() && self.text.is_empty() && self.thinking.is_empty()
+    }
+
+    /// The whole of it, for reading only: nothing here is taken.
+    pub fn view(&self) -> LiveSteps {
+        LiveSteps {
+            base: None,
+            steps: self.steps.clone(),
+            text: self.text.clone(),
+            thinking: self.thinking.clone(),
+        }
+    }
+
     pub fn text_delta(&mut self, delta: &str) {
         self.text.push_str(delta);
     }

@@ -6,6 +6,7 @@ use crate::{
         checkpoint::PendingSteps, protocol::proto::agent::v1 as pb, transport::TransportHandle,
     },
     model::{CheckpointId, ToolRoundId},
+    run::CheckpointHistory,
     store::Store,
     Error, Result,
 };
@@ -51,6 +52,7 @@ pub(crate) struct CheckpointWorker {
 impl CheckpointWorker {
     pub fn spawn(
         store: Store,
+        history: CheckpointHistory,
         mut builder: CheckpointBuilder,
         handle: TransportHandle,
         mode: i32,
@@ -67,6 +69,7 @@ impl CheckpointWorker {
                     | CheckpointKind::ToolSettled(checkpoint_id) => {
                         publish_settled(
                             &store,
+                            &history,
                             &mut builder,
                             &handle,
                             mode,
@@ -81,6 +84,7 @@ impl CheckpointWorker {
                     } => {
                         publish_started(
                             &store,
+                            &history,
                             &mut builder,
                             &handle,
                             mode,
@@ -94,9 +98,15 @@ impl CheckpointWorker {
                         checkpoint_id,
                         result,
                     } => {
-                        let checkpoints =
-                            build_final(&store, &mut builder, mode, checkpoint_id, &presentation)
-                                .await;
+                        let checkpoints = build_final(
+                            &store,
+                            &history,
+                            &mut builder,
+                            mode,
+                            checkpoint_id,
+                            &presentation,
+                        )
+                        .await;
                         let _ = result.send(checkpoints);
                         Ok(())
                     }
@@ -105,7 +115,7 @@ impl CheckpointWorker {
                         summary,
                         result,
                     } => {
-                        let messages = store.load_checkpoint_messages(checkpoint_id).await;
+                        let messages = history.load(&store, checkpoint_id).await;
                         let checkpoint = match messages {
                             Ok(messages) => {
                                 builder
@@ -144,21 +154,29 @@ impl CheckpointWorker {
     }
 }
 
+impl Drop for CheckpointWorker {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
 async fn publish_settled(
     store: &Store,
+    history: &CheckpointHistory,
     builder: &mut CheckpointBuilder,
     handle: &TransportHandle,
     mode: i32,
     checkpoint_id: CheckpointId,
     presentation: &PendingSteps,
 ) -> Result<()> {
-    let messages = store.load_checkpoint_messages(checkpoint_id).await?;
+    let messages = history.load(store, checkpoint_id).await?;
     let checkpoint = builder.settled(&messages, mode, presentation).await?;
     builder.publish(handle, &checkpoint).await
 }
 
 async fn publish_started(
     store: &Store,
+    history: &CheckpointHistory,
     builder: &mut CheckpointBuilder,
     handle: &TransportHandle,
     mode: i32,
@@ -170,7 +188,7 @@ async fn publish_started(
         .tool_round(&round_id)
         .await?
         .ok_or_else(|| Error::Store(format!("checkpoint tool round not found: {round_id}")))?;
-    let messages = store.load_checkpoint_messages(stable_checkpoint_id).await?;
+    let messages = history.load(store, stable_checkpoint_id).await?;
     let checkpoint = builder
         .staged_tool_round(
             &messages,
@@ -186,12 +204,13 @@ async fn publish_started(
 
 async fn build_final(
     store: &Store,
+    history: &CheckpointHistory,
     builder: &mut CheckpointBuilder,
     mode: i32,
     checkpoint_id: CheckpointId,
     presentation: &PendingSteps,
 ) -> Result<FinalCheckpoints> {
-    let messages = store.load_checkpoint_messages(checkpoint_id).await?;
+    let messages = history.load(store, checkpoint_id).await?;
     let (assistant, stable) = messages
         .split_last()
         .ok_or_else(|| Error::Store("final checkpoint contains no assistant".into()))?;

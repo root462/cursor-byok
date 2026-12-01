@@ -1,17 +1,24 @@
 //! The light that tells whether what is on screen is live and, when it is not, which stretch of the way is broken.
 import { copy } from "./copy.js";
-import { h, redraw } from "./dom.js";
+import { h, icon, redraw } from "./dom.js";
 
 const said = (words, attempt) => (typeof words === "function" ? words(attempt) : words);
 
 /** Why nothing moves, in a few words. */
 export const lineText = ({ now, attempt }) => said(copy.line.now[now], attempt);
 
-/** A lamp alone while all is well: words appear only when there is something to say. */
-export function drawLine(button, line) {
-  redraw(button, JSON.stringify(line), () => [h("span", { class: "lamp", "data-now": line.now }), line.now === "ok" ? null : h("span", { class: "line-text" }, lineText(line))]);
+/** The chat uses a connection icon; the conversation list always shows the label. */
+export function drawLine(button, line, { showLabel = false } = {}) {
+  const label = lineText(line);
+  redraw(button, JSON.stringify([line.now, label, showLabel]), () => {
+    const lamp = h("span", { class: "lamp", "data-now": line.now, "aria-hidden": "true" });
+    const disconnected = line.now === "lost" || line.now === "unreachable";
+    const mark = showLabel ? lamp : h("span", { class: "line-icon" }, icon(disconnected ? "wifiOff" : "wifi"), lamp);
+    return [mark, showLabel || line.now !== "ok" ? h("span", { class: "line-text" }, label) : null];
+  });
   button.dataset.now = line.now;
-  button.setAttribute("aria-label", `${copy.line.title}: ${lineText(line)}`);
+  button.setAttribute("aria-label", `${copy.line.title}: ${label}`);
+  button.title = label;
 }
 
 const MARKS = { ok: "online", idle: "online", lost: "offline", slow: "waiting", connecting: "waiting", retrying: "waiting", unknown: "unknown" };

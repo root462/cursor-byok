@@ -150,7 +150,7 @@ export class Transcript {
     const phrase = (name, index) => [index ? copy.tally.separator : "", copy.tally[name][0], h("b", {}, String(tally[name])), copy.tally[name][1]];
     const line = [
       stepIcon(counted.length ? "layers" : null),
-      h("span", { class: "step-detail" }, counted.flatMap(phrase), tally.seconds ? h("span", { class: "faint" }, counted.length ? " · " : "", copy.tally.thought(tally.seconds)) : null),
+      h("span", { class: "step-tally" }, counted.flatMap(phrase), tally.seconds ? h("span", { class: "faint" }, counted.length ? " · " : "", copy.tally.thought(tally.seconds)) : null),
       icon("right"),
     ];
     return h("li", { class: "step" }, this.#details(`fold ${key}`, line, h("ol", { class: "steps folded" }, rows.map((row) => this.#step(row)))));

@@ -103,7 +103,7 @@ export function drawChips(root, chat, { menu, tune }) {
 
 /** In place of the message box, where Cursor lets nothing be sent. */
 export function drawReadOnly(root, chat) {
-  redraw(root, JSON.stringify([chat?.readOnly, chat?.model, chat?.modelName]), () => (chat?.readOnly ? [h("span", {}, copy.readOnly), chat.model ? h("span", { class: "chip chip-model" }, logo(chat.modelName, chat.model), h("span", {}, chat.model)) : null] : []));
+  redraw(root, JSON.stringify([chat?.readOnly, chat?.readOnlyReason, chat?.model, chat?.modelName]), () => (chat?.readOnly ? [h("span", {}, copy.readOnly[chat.readOnlyReason] ?? copy.readOnly.ssh), chat.model ? h("span", { class: "chip chip-model" }, logo(chat.modelName, chat.model), h("span", {}, chat.model)) : null] : []));
   root.hidden = !root.childElementCount;
 }
 

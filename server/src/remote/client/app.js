@@ -6,7 +6,7 @@ import { Conversations, notice } from "./conversations.js";
 import { chinese, copy } from "./copy.js";
 import { Composer, drawAsked, drawChips, drawPanel, drawReadOnly } from "./dock.js";
 import { h, icon, redraw } from "./dom.js";
-import { feel, feelTouches, setFeel } from "./feel.js";
+import { feel, feelTouches } from "./feel.js";
 import { drawLine, drawStretches } from "./line.js";
 import { Link, pair } from "./link.js";
 import { buildThreads, chatState, delivered, hostsOf, lineOf, placeName, projectsOf, resolveTheme, scoped, sendingAfter, shownRows, spliceRows, waitingCount, withOpen, workspaceOf } from "./model.js";
@@ -323,10 +323,6 @@ wide.addEventListener("change", host);
 host();
 const settings = new Settings($("settings-body"), {
   onTheme: setTheme,
-  onFeel: (name, on) => {
-    setFeel(name, on);
-    draw();
-  },
   onComputer: turn,
   onPair: look,
   onLeave: () => {
@@ -389,10 +385,13 @@ function draw() {
   const places = new Set(within?.workspaces.map(({ id }) => id));
   conversations.draw({ overview: within, current: place?.session, groupBy, folders, threads: threads.filter(({ workspace }) => places.has(workspace)) });
   $("home-title").textContent = scope === "all" ? copy.homeTab : (copy.scopes[scope] ?? scope);
-  $("home-computer").textContent = computers.current?.name ?? "";
+  const computerName = computers.current?.name ?? copy.computer;
+  $("home-computer").textContent = computerName;
+  $("scope").setAttribute("aria-label", `${copy.scope}: ${computerName}`);
   const line = lineOf({ online, known: Boolean(overview), slow: state.slow, reachable: overview?.reachable, chat });
   document.body.dataset.line = line.now;
-  for (const id of ["line", "home-line"]) drawLine($(id), line);
+  drawLine($("line"), line);
+  drawLine($("home-line"), line, { showLabel: true });
   drawStretches(stretches, line, !native || Boolean(ticketOf(computers.current?.link)?.relay));
   drawTune(tuning, chat?.tuning, tune);
   drawWaiting($("home-waiting"), threads, actions);
@@ -542,7 +541,11 @@ function toast(text) {
 function gate(wording, iconName = "link") {
   views.reset("gate");
   const others = native && wording !== copy.joining ? computers.list : [];
-  $("gate").replaceChildren(h("div", {}, notice(wording, iconName), native && wording !== copy.joining ? pairing() : null, others.map(({ id, name }) => h("button", { type: "button", class: "pill other", onclick: () => turn(id, true) }, icon("monitor"), name ?? copy.computer))));
+  $("gate").replaceChildren(h("div", { class: "gate-content", role: "region", "aria-label": wording[0], "aria-busy": String(wording === copy.joining) },
+    notice(wording, iconName),
+    native && wording !== copy.joining ? pairing() : null,
+    others.length ? h("div", { class: "gate-others" }, others.map(({ id, name }) => h("button", { type: "button", class: "pill other", onclick: () => turn(id, true) }, icon("monitor"), h("span", {}, name ?? copy.computer)))) : null,
+  ));
 }
 
 function join(ticket) {
@@ -563,7 +566,13 @@ function pairing() {
     event.preventDefault();
     join(typed.value);
   };
-  return h("div", { class: "pairing" }, h("button", { type: "button", class: "pill", onclick: look }, copy.scanButton), h("form", { onsubmit: submit }, typed, h("button", { type: "submit", class: "pill" }, copy.join)));
+  return h("div", { class: "pairing" },
+    h("button", { type: "button", class: "pill pairing-scan", onclick: look }, icon("scan"), copy.scanButton),
+    h("form", { onsubmit: submit },
+      h("label", { class: "pairing-link" }, icon("link"), typed),
+      h("button", { type: "submit", class: "pill pairing-join" }, copy.join, icon("right")),
+    ),
+  );
 }
 
 for (const [id, name, label] of [
@@ -578,8 +587,11 @@ for (const [id, name, label] of [
   $(id).setAttribute("aria-label", label);
   $(id).title = label;
 }
-$("scope").append(icon("down"));
-$("scope").addEventListener("click", chooseScope);
+const scopeButton = $("scope");
+scopeButton.prepend(icon("monitor"));
+scopeButton.append(icon("down"));
+scopeButton.setAttribute("aria-haspopup", "dialog");
+scopeButton.addEventListener("click", chooseScope);
 $("settings-title").textContent = copy.settings;
 $("tabs").append(...[["home", "chat", copy.homeTab], ["settings", "gear", copy.settings]].map(([view, name, label]) => h("button", { type: "button", "data-tab": view, onclick: () => views.go(view) }, icon(name), h("span", {}, label))));
 feelTouches(document);

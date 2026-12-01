@@ -154,7 +154,7 @@ function AppLayoutContent() {
     { kind: "page", path: "/", label: t("驾驶舱"), icon: menuOverviewIcon },
     { kind: "page", path: "/calls", label: t("调用详细"), icon: menuCallsIcon },
     { kind: "group", label: t("模型配置") },
-    { kind: "page", path: "/harness/cursor", label: modelClients.cursor, icon: cursorIconUrl, client: "cursor" },
+    { kind: "page", path: "/harness/cursor", label: "Grok Build", icon: cursorIconUrl, client: "cursor" },
     { kind: "page", path: "/harness/claude", label: modelClients.claude, icon: claudeIconUrl, client: "claude" },
     { kind: "page", path: "/harness/codex", label: modelClients.codex, icon: codexIconUrl, client: "codex" },
     { kind: "group", label: t("设置") },

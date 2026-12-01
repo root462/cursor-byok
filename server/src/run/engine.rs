@@ -15,7 +15,7 @@ use crate::{
 
 use super::{
     consume_model_cycle,
-    model_retry::{should_retry, MODEL_RETRY_DELAY},
+    model_retry::{retry_delay, should_retry},
     CommitBarrier, CommitCause, MessagesCommitted, RunCommand, RunEvent, RunFailure, RunOutcome,
     RunPort,
 };
@@ -100,7 +100,7 @@ impl RunEngine {
         let mut usage = None;
         let mut context_usage_anchor = match self
             .store
-            .latest_context_usage(prepared.conversation_id.as_str())
+            .latest_context_usage(prepared.conversation_id.as_str(), &prepared.model.model_id)
             .await
         {
             Ok(anchor) => anchor,
@@ -185,7 +185,7 @@ impl RunEngine {
             if cancellation.is_cancelled() {
                 return (RunOutcome::Cancelled, usage);
             }
-            let messages = match self.store.load_checkpoint_messages(checkpoint).await {
+            let messages = match client.history.load(&self.store, checkpoint).await {
                 Ok(messages) => messages,
                 Err(error) => return (RunOutcome::Failed(error.into()), usage),
             };
@@ -415,11 +415,11 @@ impl RunEngine {
                                 Ok((checkpoint, _)) => checkpoint,
                                 Err(outcome) => return (outcome, usage),
                             };
-                            let messages =
-                                match self.store.load_checkpoint_messages(checkpoint).await {
-                                    Ok(messages) => messages,
-                                    Err(error) => return (RunOutcome::Failed(error.into()), usage),
-                                };
+                            let messages = match client.history.load(&self.store, checkpoint).await
+                            {
+                                Ok(messages) => messages,
+                                Err(error) => return (RunOutcome::Failed(error.into()), usage),
+                            };
                             match self
                                 .auto_compact(prepared, checkpoint, &messages, client, cancellation)
                                 .await
@@ -438,13 +438,14 @@ impl RunEngine {
                         if !should_retry(&cycle_failure, retries) {
                             return (RunOutcome::Failed(cycle_failure.failure), usage);
                         }
+                        let delay = retry_delay(retries, uuid::Uuid::new_v4().as_u128() as u64);
                         retries += 1;
                         let message = failure_message(&cycle_failure.failure);
                         tracing::warn!(
                             provider_call_index,
                             retries,
                             max_retries = super::model_retry::MAX_MODEL_RETRIES,
-                            delay_ms = MODEL_RETRY_DELAY.as_millis() as u64,
+                            delay_ms = delay.as_millis() as u64,
                             %message,
                             checkpoint_id = checkpoint.0,
                             "model attempt failed; retrying from current checkpoint"
@@ -462,7 +463,7 @@ impl RunEngine {
                             return (client_failure(), usage);
                         }
 
-                        let delay = tokio::time::sleep(MODEL_RETRY_DELAY);
+                        let delay = tokio::time::sleep(delay);
                         tokio::pin!(delay);
                         loop {
                             tokio::select! {
@@ -1017,7 +1018,7 @@ fn update_context_usage_anchor(
     usage: Usage,
     message_count: usize,
 ) {
-    if let Some(context_input_tokens) = usage.context_input_tokens {
+    if let Some(context_input_tokens) = usage.measured_context_tokens() {
         *anchor = Some(ContextUsageAnchor {
             context_input_tokens,
             message_count,
@@ -1060,6 +1061,7 @@ fn failure_message(failure: &RunFailure) -> String {
     match failure {
         RunFailure::Protocol(message)
         | RunFailure::Provider(message)
+        | RunFailure::ProviderRefusal(message)
         | RunFailure::Store(message)
         | RunFailure::Client(message) => message.clone(),
     }

@@ -1,0 +1,179 @@
+name: Release Cnod for Android
+
+on:
+  push:
+    tags:
+      - "cnod-v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cnod-android-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      MANIFEST: apps/mobile/updates.json
+      APK: Cnod-android-aarch64.apk
+      NDK_VERSION: 27.2.12479018
+      BUILD_TOOLS: 36.0.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - name: Verify the release tag
+        run: |
+          version=$(node -p "require('./apps/mobile/src-tauri/tauri.conf.json').version")
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$GITHUB_REF_NAME" == "cnod-v$version" ]]
+          [[ "$version" == "$(sed -n 's/^version = "\([^"]*\)"$/\1/p' apps/mobile/src-tauri/Cargo.toml)" ]]
+          [[ "$version" == "$(awk '/^name = "cursor-byok-mobile"$/ { getline; gsub(/"/, "", $3); print $3 }' Cargo.lock)" ]]
+          git fetch origin master:refs/remotes/origin/master
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/master
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Read the currently published Android version
+        id: current
+        run: |
+          git show "origin/master:$MANIFEST" > "$RUNNER_TEMP/cnod-updates.json"
+          previous=$(jq -r '.["android-aarch64"] // empty' "$RUNNER_TEMP/cnod-updates.json")
+          if [[ -n "$previous" && "$previous" != "$VERSION" ]]; then
+            [[ "$previous" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][a-zA-Z0-9.+-]+)?$ ]]
+            previous_base=${previous%%[-+]*}
+            newest=$(printf '%s\n' "$previous_base" "$VERSION" | sort -V | tail -n 1)
+            if [[ "$newest" != "$VERSION" ]]; then
+              echo "Android $previous is already newer than $VERSION" >&2
+              exit 1
+            fi
+          fi
+          echo "version=$previous" >> "$GITHUB_OUTPUT"
+          if gh release view "$GITHUB_REF_NAME" --json isDraft --jq '.isDraft' | grep -qx false; then
+            echo 'published=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Install Android build tools
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;$BUILD_TOOLS" "ndk;$NDK_VERSION"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/build-tools/$BUILD_TOOLS" >> "$GITHUB_PATH"
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.current.outputs.published != 'true'
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        if: steps.current.outputs.published != 'true'
+      - name: Build the arm64 APK
+        if: steps.current.outputs.published != 'true'
+        working-directory: apps/mobile
+        run: |
+          npm ci
+          npm run android:build
+          mapfile -t apks < <(find src-tauri/gen/android/app/build/outputs/apk -name '*-release-unsigned.apk' -type f)
+          if [[ ${#apks[@]} != 1 ]]; then
+            echo "Expected one unsigned release APK, found ${#apks[@]}" >&2
+            exit 1
+          fi
+          zipalign -P 16 -f 4 "${apks[0]}" "$RUNNER_TEMP/cnod-aligned.apk"
+
+      - name: Sign the APK
+        if: steps.current.outputs.published != 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CNOD_ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.CNOD_ANDROID_KEY_ALIAS }}
+          STORE_PASSWORD: ${{ secrets.CNOD_ANDROID_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.CNOD_ANDROID_KEY_PASSWORD }}
+        run: |
+          : "${KEYSTORE_BASE64:?Set CNOD_ANDROID_KEYSTORE_BASE64}"
+          : "${KEY_ALIAS:?Set CNOD_ANDROID_KEY_ALIAS}"
+          : "${STORE_PASSWORD:?Set CNOD_ANDROID_STORE_PASSWORD}"
+          : "${KEY_PASSWORD:?Set CNOD_ANDROID_KEY_PASSWORD}"
+          umask 077
+          keystore=$(mktemp)
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          apksigner sign --ks "$keystore" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out "$RUNNER_TEMP/$APK" "$RUNNER_TEMP/cnod-aligned.apk"
+
+      - name: Verify the APK and upgrade compatibility
+        env:
+          PREVIOUS: ${{ steps.current.outputs.version }}
+          PUBLISHED: ${{ steps.current.outputs.published }}
+        run: |
+          if [[ "$PUBLISHED" == true ]]; then
+            gh release download "$GITHUB_REF_NAME" --pattern "$APK" --dir "$RUNNER_TEMP"
+          fi
+          apk="$RUNNER_TEMP/$APK"
+          badging=$(aapt dump badging "$apk")
+          grep -q "^package: name='dev.cursorbyok.mobile' " <<< "$badging"
+          grep -Fq "versionName='$VERSION'" <<< "$badging"
+          abis=$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" && $3 ~ /\.so$/ { print $2 }' | sort -u)
+          [[ "$abis" == arm64-v8a ]]
+          signer() {
+            apksigner verify --print-certs "$1" | sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p'
+          }
+          version_code() {
+            aapt dump badging "$1" | sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p"
+          }
+          signature=$(signer "$apk")
+          test -n "$signature"
+          if [[ -n "$PREVIOUS" && "$PREVIOUS" != "$VERSION" ]]; then
+            mkdir -p "$RUNNER_TEMP/previous"
+            gh release download "cnod-v$PREVIOUS" --pattern "$APK" --dir "$RUNNER_TEMP/previous"
+            old="$RUNNER_TEMP/previous/$APK"
+            if [[ "$signature" != "$(signer "$old")" ]] || ! test "$(version_code "$apk")" -gt "$(version_code "$old")"; then
+              echo 'Android upgrades require the same signing certificate and a higher versionCode.' >&2
+              exit 1
+            fi
+          fi
+
+      - name: Publish the APK without changing the desktop Latest release
+        if: steps.current.outputs.published != 'true'
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft --latest=false \
+              --title "Cnod $VERSION" --generate-notes
+          fi
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/$APK" --clobber
+          gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease=false --latest=false
+
+      - name: Verify the public download and update the GitHub manifest
+        run: |
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$APK"
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors \
+            --max-time 120 --output "$RUNNER_TEMP/public.apk" "$url"
+          cmp "$RUNNER_TEMP/$APK" "$RUNNER_TEMP/public.apk"
+          endpoint="repos/$GITHUB_REPOSITORY/contents/$MANIFEST"
+          file=$(gh api "$endpoint?ref=master")
+          sha=$(jq -r '.sha' <<< "$file")
+          current=$(jq -r '.content' <<< "$file" | base64 --decode)
+          [[ "$(jq -r '.["android-aarch64"] // empty' <<< "$current")" == "${PREVIOUS}" ]]
+          if [[ "$PREVIOUS" == "$VERSION" ]]; then
+            exit 0
+          fi
+          content=$(jq --arg version "$VERSION" '.["android-aarch64"] = $version' <<< "$current" | base64 -w 0)
+          gh api --method PUT "$endpoint" -f branch=master -f sha="$sha" \
+            -f message="Update Cnod Android downloads to $VERSION" -f content="$content" --silent
+        env:
+          PREVIOUS: ${{ steps.current.outputs.version }}

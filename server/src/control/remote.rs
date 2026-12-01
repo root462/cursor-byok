@@ -1,31 +1,83 @@
 //! Local-only remote-control management. The phone and tunnel never use this router.
+use std::time::Duration;
+
 use axum::{
     extract::{Path, Request, State},
     http::{header, StatusCode},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{delete, get, post, put},
-    Json, Router,
+    Extension, Json, Router,
 };
 use serde::Deserialize;
 
 use crate::{
+    network::NetworkClients,
     remote::{PairingLink, RemoteControl, RemoteStatus},
     store::RelaySettings,
     Result,
 };
 
-pub(crate) fn router(remote: RemoteControl) -> Router {
+const CNOD_MANIFEST: &str =
+    "https://raw.githubusercontent.com/root462/cursor-byok/master/apps/mobile/updates.json";
+
+pub(crate) fn router(remote: RemoteControl, clients: NetworkClients) -> Router {
     Router::new()
         .route("/__byok-api__/api/remote", get(status).put(set_enabled))
+        .route("/__byok-api__/api/remote/android-apk", get(android_apk))
         .route("/__byok-api__/api/remote/relay", put(set_relay))
         .route("/__byok-api__/api/remote/pairing", post(pair))
         .route(
             "/__byok-api__/api/remote/devices/{id}",
             delete(remove_device),
         )
+        .layer(Extension(clients))
         .layer(middleware::from_fn(local_page))
         .with_state(remote)
+}
+
+#[derive(Deserialize)]
+struct CnodReleases {
+    #[serde(rename = "android-aarch64")]
+    android: Option<String>,
+}
+
+async fn android_apk(
+    Extension(clients): Extension<NetworkClients>,
+) -> std::result::Result<Json<Option<String>>, StatusCode> {
+    let unavailable = |_: reqwest::Error| StatusCode::BAD_GATEWAY;
+    let releases = clients
+        .default_client()
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?
+        .get(CNOD_MANIFEST)
+        .timeout(Duration::from_secs(8))
+        .send()
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(unavailable)?
+        .json::<CnodReleases>()
+        .await
+        .map_err(unavailable)?;
+    releases
+        .android
+        .as_deref()
+        .map(android_apk_url)
+        .transpose()
+        .map(Json)
+}
+
+fn android_apk_url(version: &str) -> std::result::Result<String, StatusCode> {
+    if !version.starts_with(|c: char| c.is_ascii_digit())
+        || !version
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b".-+".contains(&c))
+    {
+        return Err(StatusCode::BAD_GATEWAY);
+    }
+    Ok(format!(
+        "https://github.com/root462/cursor-byok/releases/download/cnod-v{version}/Cnod-android-aarch64.apk"
+    ))
 }
 
 async fn local_page(request: Request, next: Next) -> Response {
@@ -105,6 +157,22 @@ mod tests {
     use tower::ServiceExt;
 
     use super::*;
+
+    #[test]
+    fn android_download_uses_the_versioned_cnod_asset() {
+        let releases: CnodReleases =
+            serde_json::from_str(r#"{"android-aarch64":"0.1.1","darwin-aarch64":"0.2.0"}"#)
+                .unwrap();
+        assert_eq!(
+            android_apk_url(releases.android.as_deref().unwrap()).unwrap(),
+            "https://github.com/root462/cursor-byok/releases/download/cnod-v0.1.1/Cnod-android-aarch64.apk"
+        );
+        let releases: CnodReleases = serde_json::from_str("{}").unwrap();
+        assert!(releases.android.is_none());
+        for invalid in ["", "../desktop", "1/../../other", "1?query"] {
+            assert!(android_apk_url(invalid).is_err());
+        }
+    }
 
     #[tokio::test]
     async fn management_accepts_only_local_same_origin_requests() {

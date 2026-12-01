@@ -1,16 +1,24 @@
 ---
 name: release
-description: Build and publish Cursor BYOK desktop releases through GitHub Actions. Use for version bumps, release tags, release workflow runs, updater manifests, signing keys, or diagnosing a failed release.
+description: Prepare, publish, and verify Cursor BYOK desktop and Cnod releases on GitHub. Use for version bumps, release tags, release workflow runs, update manifests, APK or desktop installer signing, or diagnosing a failed release or update check.
 ---
 
-# Desktop release
+# Releases
+
+Choose the product before changing versions, tags, or update manifests:
+
+- **Cursor BYOK desktop**: `v<version>` tags trigger `.github/workflows/release.yml`. That workflow builds the signed installers and publishes `latest.json` through the repository's Latest release.
+- **Cnod for Android**: `cnod-v<version>` tags trigger `.github/workflows/release-cnod-android.yml`. GitHub builds and signs the APK, publishes it without changing the desktop Latest release, then updates the Android entry in `apps/mobile/updates.json` on `master`. Cnod for macOS is still published separately.
+
+Inspect the working tree first and preserve unrelated changes. Publishing or editing a GitHub Release, pushing a release tag, running a publication workflow, and pushing a Cnod update manifest to `master` all require explicit authorization for the current task. Preparing files or documenting the process does not authorize publication. Never print or commit signing keys or passwords.
+
+## Cursor BYOK desktop
 
 Releases are built by `.github/workflows/release.yml` on GitHub-hosted runners and published as a GitHub Release.
-Local packaging is not available on this machine — see "Why CI builds only".
 
-## Why CI builds only
+### Windows Smart App Control
 
-The maintainer machine runs Windows Smart App Control in enforcement mode
+On the Windows maintainer machine, Smart App Control runs in enforcement mode
 (`VerifiedAndReputablePolicyState=1`, policy `{0283ac0f-fff1-49ae-ada1-8a933130cad6}`).
 Any newly compiled unsigned executable is refused before it starts:
 
@@ -28,15 +36,10 @@ Consequences:
 - Only `Smart App Control` being turned off (irreversible; requires admin + reboot) changes this.
   Never suggest it as a routine workaround.
 
-## Publication authority
+### Desktop publication authority
 
-- Only the repository owner, GitHub user `root462`, may publish. The workflow enforces this:
-  `GITHUB_ACTOR` must equal `REPOSITORY_OWNER`, otherwise `prepare` fails with
-  `Only root462 may publish a release`.
-- Treat these as publication actions and require an explicit instruction in the current task:
-  pushing a `v*` tag, re-running the release workflow, and publishing or editing a GitHub Release.
-- Never infer publication permission from words like "prepare", "check", or "ready to release".
-- Never print, commit, or upload the updater private key. It lives outside the repo.
+The desktop workflow only allows the repository owner, GitHub user `root462`, to publish.
+Its `prepare` job rejects other actors with `Only root462 may publish a release`.
 
 ## Hard constraints from the workflow
 
@@ -110,7 +113,7 @@ node -p "require('./apps/desktop/package-lock.json').version"
    Both `.pub` and the configured `pubkey` are base64-of-a-minisign-file, so the value is decoded twice.
 
 4. Confirm neither the tag nor the Release already exists.
-5. Run the only local gate that works:
+5. Run the frontend build. On the Windows maintainer machine described above, this is the local validation gate:
 
    ```bash
    npm --prefix apps/desktop run build
@@ -190,3 +193,12 @@ If only some platforms are missing, do not re-push the tag. Use
 **Actions → Supplement desktop installers → Run workflow** with `version` (no `v`) and the full
 40-character `source_commit`. It builds only deb/AppImage/dmg/app and requires the Release to exist
 and be non-draft.
+
+## Cnod
+
+- Set the same plain `MAJOR.MINOR.PATCH` version in `apps/mobile/src-tauri/tauri.conf.json`, `apps/mobile/src-tauri/Cargo.toml`, and the `cursor-byok-mobile` entry in `Cargo.lock`. Leave the Cursor BYOK desktop version and `latest.json` alone.
+- **Android:** Set `CNOD_ANDROID_KEYSTORE_BASE64`, `CNOD_ANDROID_KEY_ALIAS`, `CNOD_ANDROID_STORE_PASSWORD`, and `CNOD_ANDROID_KEY_PASSWORD` in GitHub Actions. Use the previous release's signing key for upgrades. Once authorized, merge the version commit into `master` and push `cnod-v<version>` as the repository owner. The workflow signs and verifies `Cnod-android-aarch64.apk`, publishes it, and updates the `android-aarch64` entry in `apps/mobile/updates.json` only after the public download succeeds. If Android `versionCode` would not increase, set `bundle.android.versionCode` explicitly before tagging. If branch protection blocks the manifest write, update the Android entry through the repository's normal PR process.
+- **macOS:** Attach `Cnod-darwin-aarch64.dmg` and/or `Cnod-darwin-x86_64.dmg` to the matching public `cnod-v<version>` Release. Use `--latest=false` if creating a release. Verify the installer downloads before updating only its platform entry in `apps/mobile/updates.json` on `master`. Retain all other platform entries.
+- Verify the desktop **Settings → Phone Remote Control → Download APK** action and Cnod **Settings → About → Check for updates**. The repository's Latest release must still be Cursor BYOK desktop. Test installing the new APK over the previous release; Cnod opens the download but does not install automatically.
+
+If Cnod shows no update, check the public manifest for the installed platform. If the update appears but the download fails, check that the release is public and that the tag and asset name match exactly.
