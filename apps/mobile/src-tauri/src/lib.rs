@@ -22,7 +22,6 @@ async fn dial(
     connection
         .dial(&ticket, move |heard| events.send(heard).is_ok())
         .await
-        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]

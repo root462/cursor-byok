@@ -166,6 +166,13 @@ impl Phone {
         self.endpoint.close().await;
     }
 
+    /// Whether the relay has taken this phone, which a computer off its network is reached through.
+    pub async fn relayed(&self, wait: Duration) -> bool {
+        tokio::time::timeout(wait, self.endpoint.online())
+            .await
+            .is_ok()
+    }
+
     pub async fn dial(&self, ticket: &Ticket) -> Result<Link> {
         let mut addresses: Vec<_> = ticket
             .addresses

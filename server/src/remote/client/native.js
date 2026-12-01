@@ -59,6 +59,11 @@ export async function scan() {
   }
 }
 
+/** Why the last dial failed; cleared once one gets through. */
+let failure = null;
+
+export const lastFailure = () => failure;
+
 /** What WebSocket is to a browser, as far as the page uses it. */
 export class AppSocket {
   readyState = WebSocket.CONNECTING;
@@ -70,11 +75,15 @@ export class AppSocket {
     tauri.core.invoke("dial", { ticket, events }).then(
       (id) => {
         this.#id = id;
+        failure = null;
         if (this.readyState === WebSocket.CLOSED) return tauri.core.invoke("hang_up", { id });
         this.readyState = WebSocket.OPEN;
         this.onopen?.();
       },
-      () => this.#end(),
+      (error) => {
+        failure = String(error);
+        this.#end();
+      },
     );
   }
 

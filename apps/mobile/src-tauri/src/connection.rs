@@ -1,5 +1,5 @@
 //! Holds the one connection to the computer, for as long as the page wants it.
-use std::sync::Mutex;
+use std::{sync::Mutex, time::Duration};
 
 use remote_link::{Link, Phone, Route, Ticket};
 use serde::Serialize;
@@ -24,20 +24,34 @@ pub struct Heard {
 
 impl Connection {
     /// Replaces any earlier connection. `hear` answers whether the page still listens.
+    ///
+    /// A failure is a word the page has wording for, or the transport's own words.
     pub async fn dial(
         &self,
         ticket: &str,
         hear: impl Fn(Heard) -> bool + Send + Sync + 'static,
-    ) -> remote_link::Result<u32> {
-        let ticket = Ticket::parse(ticket)?;
+    ) -> std::result::Result<u32, String> {
+        let ticket = Ticket::parse(ticket).map_err(|error| error.to_string())?;
         let id = {
             let mut current = self.0.lock().unwrap();
             current.outbox = None;
             current.id += 1;
             current.id
         };
-        let phone = Phone::bind(ticket.relay.as_ref()).await?;
-        let link = phone.dial(&ticket).await?;
+        let phone = Phone::bind(ticket.relay.as_ref())
+            .await
+            .map_err(|error| error.to_string())?;
+        let link = match phone.dial(&ticket).await {
+            Ok(link) => link,
+            Err(error) => {
+                // A phone that never reached its relay has no way to a computer off its network,
+                // and saying which of the two failed is what the page has to show.
+                if !phone.relayed(Duration::from_secs(2)).await {
+                    return Err("relay-unreached".to_string());
+                }
+                return Err(error.to_string());
+            }
+        };
         let route = link.route();
         let (outbox, outgoing) = mpsc::unbounded_channel();
         {

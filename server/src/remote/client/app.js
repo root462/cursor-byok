@@ -10,7 +10,7 @@ import { feel, feelTouches } from "./feel.js";
 import { drawLine, drawStretches } from "./line.js";
 import { Link, pair } from "./link.js";
 import { buildThreads, chatState, delivered, hostsOf, lineOf, placeName, projectsOf, resolveTheme, scoped, sendingAfter, shownRows, spliceRows, waitingCount, withOpen, workspaceOf } from "./model.js";
-import { alert, alertOpened, native, paintBars, scan } from "./native.js";
+import { alert, alertOpened, lastFailure, native, paintBars, scan } from "./native.js";
 import { Settings } from "./settings.js";
 import { Sidebar } from "./sidebar.js";
 import { drawTune } from "./tune.js";
@@ -135,7 +135,7 @@ const link = new Link(computers, {
     draw();
   },
   // What was read stays in sight; its light says that the computer is away. A browser's page came from the computer, so only its address could be wrong.
-  away: () => native && !state.overview && gate(copy.away, "wifiOff"),
+  away: () => native && !state.overview && gate(awayWording(), "wifiOff"),
   unpaired: () => gate(native ? copy.scan : copy.gate, "link"),
   expired: () => gate(copy.expired, "link"),
   message(message) {
@@ -536,6 +536,13 @@ function toast(text) {
   $("toast").textContent = text;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => ($("toast").textContent = ""), 4_500);
+}
+
+/** Why the computer was not reached, when the app knows: its own words, under what the page says. */
+function awayWording() {
+  const reason = native ? lastFailure() : null;
+  if (!reason) return copy.away;
+  return [copy.away[0], `${copy.away[1]}\n${copy.reasons?.[reason] ?? reason}`];
 }
 
 function gate(wording, iconName = "link") {
