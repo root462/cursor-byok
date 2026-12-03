@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::Utc;
+use chrono::Local;
 use sqlx::Row;
 
 use crate::{
@@ -146,11 +146,27 @@ impl Store {
             cache_write_cost_usd,
         };
 
-        let (token_usage_granularity, bucket_ms, series_start_ms, bucket_count) =
-            token_usage_buckets(start_ms, end_ms, bucket_ms);
+        let (
+            token_usage_granularity,
+            bucket_ms,
+            series_start_ms,
+            bucket_count,
+            query_start_ms,
+            local_day_buckets,
+        ) = token_usage_buckets(start_ms, end_ms, bucket_ms);
+        let bucket_start_expression = if local_day_buckets {
+            "CAST(strftime('%s', date(created_at_ms / 1000, 'unixepoch', 'localtime')) AS INTEGER) * 1000".to_owned()
+        } else {
+            format!("(created_at_ms / {bucket_ms}) * {bucket_ms}")
+        };
+        let bucket_group_expression = if local_day_buckets {
+            "date(created_at_ms / 1000, 'unixepoch', 'localtime')"
+        } else {
+            "bucket_start_ms"
+        };
         let rows = sqlx::query(&format!(
             "SELECT
-                (created_at_ms / {bucket_ms}) * {bucket_ms} AS bucket_start_ms,
+                {bucket_start_expression} AS bucket_start_ms,
                 COALESCE(SUM({fresh_input}), 0) AS input_tokens,
                 COALESCE(SUM(COALESCE(cache_read_tokens, 0)), 0) AS cache_read_tokens,
                 COALESCE(SUM(COALESCE(cache_write_tokens, 0)), 0) AS cache_write_tokens,
@@ -159,11 +175,11 @@ impl Store {
              WHERE created_at_ms >= ?
                AND (? IS NULL OR created_at_ms < ?)
                AND (? IS NULL OR model_hash IN (SELECT value FROM json_each(?)))
-             GROUP BY bucket_start_ms
+             GROUP BY {bucket_group_expression}
              ORDER BY bucket_start_ms",
             fresh_input = fresh_input_sql(),
         ))
-        .bind(start_ms.unwrap_or(series_start_ms).max(series_start_ms))
+        .bind(query_start_ms)
         .bind(end_ms)
         .bind(end_ms)
         .bind(model_hashes)
@@ -210,7 +226,7 @@ fn token_usage_buckets(
     start_ms: Option<i64>,
     end_ms: Option<i64>,
     requested_bucket_ms: Option<i64>,
-) -> (TokenUsageGranularity, i64, i64, i64) {
+) -> (TokenUsageGranularity, i64, i64, i64, i64, bool) {
     if let (Some(start_ms), Some(end_ms)) = (start_ms, end_ms) {
         let duration_ms = end_ms.saturating_sub(start_ms).max(1);
         let explicit_bucket_ms = requested_bucket_ms.filter(|bucket_ms| *bucket_ms >= MINUTE_MS);
@@ -241,24 +257,28 @@ fn token_usage_buckets(
             ((last_bucket_ms - first_bucket_ms).div_euclid(bucket_ms) + 1).clamp(1, max_buckets);
         let series_start_ms =
             last_bucket_ms.saturating_sub((bucket_count - 1).saturating_mul(bucket_ms));
-        return (granularity, bucket_ms, series_start_ms, bucket_count);
+        return (
+            granularity,
+            bucket_ms,
+            series_start_ms,
+            bucket_count,
+            start_ms.max(series_start_ms),
+            false,
+        );
     }
 
-    let today_start_ms = Utc::now()
-        .date_naive()
-        .and_hms_opt(0, 0, 0)
-        .map(|value| value.and_utc().timestamp_millis())
-        .unwrap_or(0);
-    let series_start_ms = today_start_ms.saturating_sub(
-        i64::try_from(OVERVIEW_DAYS - 1)
-            .unwrap_or(0)
-            .saturating_mul(DAY_MS),
-    );
+    let today = Local::now().date_naive();
+    let first_day = today - chrono::Duration::days((OVERVIEW_DAYS - 1) as i64);
+    let midnight = first_day.and_hms_opt(0, 0, 0).unwrap_or_default();
+    let series_start_ms = midnight.and_utc().timestamp_millis();
+    let query_start_ms = series_start_ms.saturating_sub(DAY_MS);
     (
         TokenUsageGranularity::Day,
         DAY_MS,
         series_start_ms,
         i64::try_from(OVERVIEW_DAYS).unwrap_or(0),
+        query_start_ms,
+        true,
     )
 }
 
@@ -472,5 +492,46 @@ mod tests {
         // Cursor $10+$20、Codex $100+$200，Claude 未单独定价回落到全局默认 $1+$2。
         assert!((overview.metrics.estimated_cost_usd - 333.0).abs() < 1e-4);
         assert_eq!(overview.metrics.llm_calls, 3);
+    }
+
+    #[tokio::test]
+    async fn unfiltered_overview_groups_daily_usage_by_local_calendar_date() {
+        let directory = tempfile::tempdir().unwrap();
+        let url = format!("sqlite://{}", directory.path().join("test.db").display());
+        let store = Store::connect(&url).await.unwrap();
+        let created_at = Local::now();
+        let created_at_ms = created_at.timestamp_millis();
+
+        sqlx::query(
+            "INSERT INTO llm_calls (
+                call_id, run_id, conversation_id, provider_call_index, model_hash,
+                provider_type, provider_url, request_type, request_url, model_id,
+                display_name, status, created_at_ms, message_count, tool_count, detailed,
+                input_tokens, output_tokens, cache_read_tokens, cache_write_tokens
+            ) VALUES (
+                'today', 'r1', 'conv1', 0, NULL, 'openai', 'http://127.0.0.1', 'openai',
+                'http://127.0.0.1/chat', 'm', 'M', 'completed', ?, 1, 0, 0,
+                10, 3, 2, 1
+            )",
+        )
+        .bind(created_at_ms)
+        .execute(store.pool())
+        .await
+        .unwrap();
+
+        let overview = store.overview(None, None, None, None).await.unwrap();
+        let today = created_at
+            .date_naive()
+            .and_hms_opt(0, 0, 0)
+            .unwrap()
+            .and_utc()
+            .timestamp_millis();
+        let today_bucket = overview.token_usage_series.last().unwrap();
+
+        assert_eq!(today_bucket.bucket_start_ms, today);
+        assert_eq!(today_bucket.input_tokens, 7);
+        assert_eq!(today_bucket.cache_read_tokens, 2);
+        assert_eq!(today_bucket.cache_write_tokens, 1);
+        assert_eq!(today_bucket.output_tokens, 3);
     }
 }

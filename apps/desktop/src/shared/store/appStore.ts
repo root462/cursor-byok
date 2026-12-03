@@ -121,6 +121,14 @@ export const appStore = {
     }
   },
 
+  async refreshOverview() {
+    try {
+      update({ overview: await api.overview() });
+    } catch {
+      // Keep the last dashboard snapshot during transient polling failures.
+    }
+  },
+
   async refreshCursorRuntimeStatus() {
     if (runtimeStatusPending) return;
     runtimeStatusPending = true;

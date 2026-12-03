@@ -17,6 +17,7 @@ type TimeRange = { startMs: number; endMs: number };
 
 const CALENDAR_DAYS = 365;
 const DAY_MS = 24 * 60 * 60_000;
+const OVERVIEW_REFRESH_INTERVAL_MS = 10_000;
 
 function contributionCalendarData(overview: Overview, endMs: number) {
   const tokensByDate = new Map<string, number>();
@@ -25,9 +26,9 @@ function contributionCalendarData(overview: Overview, endMs: number) {
     const tokens = bucket.input_tokens + bucket.cache_read_tokens + bucket.cache_write_tokens + bucket.output_tokens;
     tokensByDate.set(date, (tokensByDate.get(date) ?? 0) + tokens);
   }
-  const lastDay = new Date(Math.max(0, endMs - 1));
-  lastDay.setUTCHours(0, 0, 0, 0);
-  const firstDayMs = lastDay.getTime() - (CALENDAR_DAYS - 1) * DAY_MS;
+  const lastDate = new Date(Math.max(0, endMs - 1));
+  const lastDayMs = Date.UTC(lastDate.getFullYear(), lastDate.getMonth(), lastDate.getDate());
+  const firstDayMs = lastDayMs - (CALENDAR_DAYS - 1) * DAY_MS;
   return Array.from({ length: CALENDAR_DAYS }, (_, offset) => {
     const date = new Date(firstDayMs + offset * DAY_MS).toISOString().slice(0, 10);
     return { date, tokens: tokensByDate.get(date) ?? 0 };
@@ -84,6 +85,29 @@ export function HomePage() {
     });
     return () => { active = false; };
   }, [preset, customRange, overview, refreshVersion, appliedModels]);
+
+  useEffect(() => {
+    let active = true;
+    let pending = false;
+    const refreshOverview = () => {
+      if (!active || pending || document.visibilityState !== "visible") return;
+      pending = true;
+      void appStore.refreshOverview().finally(() => { pending = false; });
+    };
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") refreshOverview();
+    };
+    refreshOverview();
+    const timer = window.setInterval(refreshOverview, OVERVIEW_REFRESH_INTERVAL_MS);
+    window.addEventListener("focus", refreshOverview);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshOverview);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, []);
 
   const filteredOverview = rangeOverview ?? overview;
   const dailyTokenUsage = filteredOverview.token_usage_series.map((bucket) => ({
