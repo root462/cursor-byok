@@ -12,6 +12,8 @@ import { ClaudeSettingsPage } from "./features/models/ClaudeSettingsPage";
 import { CodexSettingsPage } from "./features/models/CodexSettingsPage";
 import { HomePage } from "./features/home/HomePage";
 import { PluginManagementPage } from "./features/plugins/PluginManagementPage";
+import { ProvidersPage } from "./features/providers/ProvidersPage";
+import { ProviderSummaryPage } from "./features/provider-summary/ProviderSummaryPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { appStore, useAppStore } from "./shared/store/appStore";
 import { updateStore } from "./shared/store/updateStore";
@@ -31,10 +33,13 @@ export function App() {
             <Route element={<AppLayout />}>
               <Route index element={<HomePage />} />
               <Route path="calls" element={<CallsPage />} />
+              <Route path="summary" element={<ProviderSummaryPage />} />
+              <Route path="providers" element={<ProvidersPage />} />
               <Route path="harness/cursor" element={<CursorSettingsPage />} />
               <Route path="harness/claude" element={<ClaudeSettingsPage />} />
               <Route path="harness/codex" element={<CodexSettingsPage />} />
-              <Route path="plugins" element={<PluginManagementPage />} />
+              <Route path="plugins" element={<Navigate to="/plugins/installed" replace />} />
+              <Route path="plugins/:view" element={<PluginManagementPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

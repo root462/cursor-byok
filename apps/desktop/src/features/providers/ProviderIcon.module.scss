@@ -1,0 +1,28 @@
+@use "../../styles/typography" as type;
+
+.icon {
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+
+.maskIcon {
+  display: inline-block;
+  background: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+}
+
+.iconFallback {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  color: var(--vscode-descriptionForeground);
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: type.$font-size-2xs;
+  font-weight: 700;
+}

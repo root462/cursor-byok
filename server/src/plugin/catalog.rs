@@ -65,6 +65,10 @@ impl PluginCatalog {
         &self.definition_loader
     }
 
+    pub(crate) fn app_version(&self) -> &str {
+        &self.app_version
+    }
+
     pub(crate) async fn entries(&self, executable: &Path) -> Vec<PluginEntry> {
         let mut plugins = BTreeMap::new();
         for root in &self.roots {
@@ -202,7 +206,10 @@ fn validate_localized_text(value: &serde_json::Value, label: &str) -> Result<()>
     }
 }
 
-fn validate_definition(plugin_id: &str, definition: &PluginModuleDefinition) -> Result<()> {
+pub(super) fn validate_definition(
+    plugin_id: &str,
+    definition: &PluginModuleDefinition,
+) -> Result<()> {
     if definition.providers.is_empty() {
         return Err(Error::Config(format!(
             "plugin '{plugin_id}' must define at least one provider"

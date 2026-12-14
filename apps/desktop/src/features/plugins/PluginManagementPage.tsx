@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { api, pluginText, type PluginDescriptor, type PluginImportFile, type PluginRuntimePhase, type PluginRuntimeStatus } from "../../shared/api";
+import { useParams } from "react-router-dom";
+import { api, pluginText, type CommunityPlugin, type PluginDescriptor, type PluginImportFile, type PluginRuntimePhase, type PluginRuntimeStatus } from "../../shared/api";
 import { useI18n } from "../../i18n/store";
 import { PageContent } from "../../shell/layout/PageContent";
 import { appStore, useAppStore } from "../../shared/store/appStore";
@@ -16,9 +17,17 @@ const HIDDEN_PLUGIN_IDS = new Set([
   "dev.cursorbyok.plugins.opencode-auth",
 ]);
 
+const BUILTIN_PLUGIN_PREFIX = "dev.cursorbyok.";
+
+type PluginView = "builtin" | "discover" | "installed";
+
 export function PluginManagementPage() {
+  const { view } = useParams();
+  const activeView: PluginView = view === "builtin" || view === "discover" ? view : "installed";
   const { pluginRuntime, plugins } = useAppStore();
   const visiblePlugins = plugins.filter((plugin) => !HIDDEN_PLUGIN_IDS.has(plugin.id));
+  const builtinPlugins = visiblePlugins.filter((plugin) => plugin.id.startsWith(BUILTIN_PLUGIN_PREFIX));
+  const marketPlugins = visiblePlugins.filter((plugin) => !plugin.id.startsWith(BUILTIN_PLUGIN_PREFIX));
   const [progressOpen, setProgressOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const [selected, setSelected] = useState<{ pluginId: string; mode: "add" | "settings" } | null>(null);
@@ -59,11 +68,16 @@ export function PluginManagementPage() {
   };
 
   const content = pluginRuntime?.state === "ready"
-    ? <PluginCards plugins={visiblePlugins} onOpen={(pluginId, mode) => setSelected({ pluginId, mode })} />
+    ? activeView === "builtin"
+      ? <PluginCards plugins={builtinPlugins} onOpen={(pluginId, mode) => setSelected({ pluginId, mode })} />
+      : activeView === "discover"
+        ? <CommunityPlugins />
+        : <PluginCards plugins={marketPlugins} onOpen={(pluginId, mode) => setSelected({ pluginId, mode })} />
     : <RuntimeGate status={pluginRuntime} starting={starting} onInitialize={() => void initialize()} />;
-  const estimatedHeight = visiblePlugins.length > 0
-    ? Math.max(320, Math.ceil(visiblePlugins.length / 3) * 180)
-    : 320;
+  const listedCount = activeView === "builtin" ? builtinPlugins.length : marketPlugins.length;
+  const estimatedHeight = activeView === "discover"
+    ? 480
+    : Math.max(480, Math.ceil(Math.max(listedCount, 1) / 3) * 180);
 
   return <>
     <PageContent
@@ -263,6 +277,115 @@ function PluginCard({ plugin, onOpen }: {
       </div>
     </Card>
   );
+}
+
+function CommunityPlugins() {
+  const { locale } = useI18n();
+  const message = useMessage();
+  const [plugins, setPlugins] = useState<CommunityPlugin[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [installing, setInstalling] = useState<string | null>(null);
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setPlugins(await api.communityPlugins());
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const install = async (plugin: CommunityPlugin) => {
+    if (installing) return;
+    setInstalling(plugin.id);
+    try {
+      await api.installCommunityPlugin(plugin.id);
+      await appStore.refreshPlugins();
+      await load();
+      message(t("已安装 {name}", { name: plugin.name }));
+    } catch (cause) {
+      message(cause instanceof Error ? cause.message : String(cause), { duration: 6000 });
+    } finally {
+      setInstalling(null);
+    }
+  };
+
+  return <section className={styles.communitySection}>
+    <div className={styles.sectionHeader}>
+      <div className={styles.sectionTitle}>
+        <strong>{t("社区插件")}</strong>
+        <span>{t("从 cursor-byok-plugins 仓库安装。")}</span>
+      </div>
+      <Button size="small" variant="secondary" disabled={loading} onClick={() => void load()}>
+        {loading ? t("刷新中…") : t("刷新")}
+      </Button>
+    </div>
+    {error
+      ? <div className={styles.communityEmpty}>
+          <span>{error}</span>
+          <Button size="small" onClick={() => void load()}>{t("重试")}</Button>
+        </div>
+      : plugins === null
+        ? <div className={styles.communityEmpty}><span>{t("正在读取社区插件…")}</span></div>
+        : plugins.length === 0
+          ? <div className={styles.communityEmpty}><span>{t("社区仓库还没有插件。")}</span></div>
+          : <div className={styles.communityGrid}>
+              {plugins.map((plugin) => <CommunityCard
+                key={plugin.id}
+                plugin={plugin}
+                locale={locale}
+                installing={installing === plugin.id}
+                disabled={installing !== null}
+                onInstall={() => void install(plugin)}
+              />)}
+            </div>}
+  </section>;
+}
+
+function CommunityCard({ plugin, locale, installing, disabled, onInstall }: {
+  plugin: CommunityPlugin;
+  locale: string;
+  installing: boolean;
+  disabled: boolean;
+  onInstall: () => void;
+}) {
+  const installed = plugin.installedVersion;
+  const latest = plugin.latestVersion;
+  const label = installing
+    ? t("安装中…")
+    : installed && plugin.updateAvailable
+      ? t("更新到 {version}", { version: latest ?? "" })
+      : installed
+        ? t("重新安装")
+        : t("安装");
+  const status = installed
+    ? t("已安装 v{version}", { version: installed })
+    : latest
+      ? `v${latest}`
+      : t("需要更高版本");
+  return <Card className={styles.communityCard}>
+    <div className={styles.communityMeta}>
+      <span className={styles.pluginName}>{plugin.name}</span>
+      <span className={styles.pluginId}>{pluginText(plugin.summary, locale) || plugin.id}</span>
+    </div>
+    <div className={styles.communityFooter}>
+      <span className={styles.pluginId}>{status}</span>
+      <Button
+        size="small"
+        variant={plugin.updateAvailable || !installed ? "primary" : "secondary"}
+        disabled={disabled || !latest}
+        onClick={onInstall}
+      >{label}</Button>
+    </div>
+  </Card>;
 }
 
 function RuntimeProgressModal({ open, status, starting, onClose }: { open: boolean; status: PluginRuntimeStatus | null; starting: boolean; onClose: () => void }) {

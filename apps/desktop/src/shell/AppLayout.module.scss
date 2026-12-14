@@ -128,6 +128,29 @@
   margin-top: 0;
 }
 
+.navigationGroupToggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  transition: color 140ms ease;
+
+  &:hover {
+    color: var(--vscode-foreground);
+  }
+}
+
+.navigationRowNested a {
+  padding-left: 24px;
+}
+
 .navigationRow {
   flex: 0 0 36px;
   display: flex;

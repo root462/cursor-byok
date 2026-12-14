@@ -19,6 +19,30 @@ pub async fn list(State(service): State<ControlService>) -> Result<Json<Vec<Plug
     Ok(Json(service.plugins().await))
 }
 
+#[derive(serde::Deserialize)]
+pub struct InstallCommunityPluginInput {
+    pub id: String,
+    #[serde(default)]
+    pub version: Option<String>,
+}
+
+pub async fn community(
+    State(service): State<ControlService>,
+) -> Result<Json<Vec<crate::plugin::CommunityPlugin>>> {
+    Ok(Json(service.community_plugins().await?))
+}
+
+pub async fn install_community(
+    State(service): State<ControlService>,
+    Json(input): Json<InstallCommunityPluginInput>,
+) -> Result<Json<PluginDescriptor>> {
+    Ok(Json(
+        service
+            .install_community_plugin(&input.id, input.version.as_deref())
+            .await?,
+    ))
+}
+
 pub async fn remove(
     State(service): State<ControlService>,
     Path(plugin_id): Path<String>,

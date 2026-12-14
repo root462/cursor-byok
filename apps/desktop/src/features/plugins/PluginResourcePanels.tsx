@@ -30,13 +30,19 @@ import styles from "./PluginResourcePanels.module.scss";
 const PAGE_SIZE = 10;
 
 export function PluginAddPanel({ plugin, onConfigured }: { plugin: PluginDescriptor; onConfigured: () => void }) {
+  const { locale } = useI18n();
+  const multiple = plugin.resources.length > 1;
   return <div className={styles.panel}>
-    {plugin.resources.map((resource) => <ResourceAddSection
-      key={resource.type}
-      plugin={plugin}
-      resource={resource}
-      onConfigured={onConfigured}
-    />)}
+    {plugin.resources.map((resource) => <div key={resource.type} className={styles.resourceGroup}>
+      {multiple && <strong className={styles.resourceTitle}>
+        {pluginText(resource.displayName, locale)}
+      </strong>}
+      <ResourceAddSection
+        plugin={plugin}
+        resource={resource}
+        onConfigured={onConfigured}
+      />
+    </div>)}
     {plugin.resources.length === 0 && <span className={styles.empty}>{t("该插件不需要添加资源")}</span>}
   </div>;
 }
@@ -53,7 +59,6 @@ function ResourceAddSection({ plugin, resource, onConfigured }: {
       onConfigured={onConfigured}
     />;
   }
-  const hasOAuth = resource.add.length > 0;
   return <>
     {resource.add.map((method) => <OAuthMethodCard
       key={method.id}
@@ -62,7 +67,7 @@ function ResourceAddSection({ plugin, resource, onConfigured }: {
       method={method}
       onConfigured={onConfigured}
     />)}
-    {!hasOAuth && resource.import && <ImportResourceCard
+    {resource.import && <ImportResourceCard
       pluginId={plugin.id}
       resource={resource}
       onConfigured={onConfigured}

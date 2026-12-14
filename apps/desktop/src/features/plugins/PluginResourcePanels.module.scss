@@ -6,6 +6,21 @@
   gap: 14px;
 }
 
+// 多资源插件按资源分组，每组带自己的标题。
+.resourceGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.resourceTitle {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 0 4px;
+}
+
 // 卡片共用 Card 的折射玻璃材质，仅在这里指定尺寸。
 .methodCard,
 .modelCard,

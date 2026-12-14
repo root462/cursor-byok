@@ -7,7 +7,7 @@ import styles from "./Modal.module.scss";
 type ModalProps = {
   id?: string;
   open: boolean;
-  title: string;
+  title: ReactNode;
   children: ReactNode;
   banner?: ReactNode;
   busy?: boolean;

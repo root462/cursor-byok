@@ -12,6 +12,7 @@ export const DEFAULT_TOKEN_PRICING: TokenPricingSettings = {
 
 export type AppSnapshot = {
   models: Model[];
+  providerModels: Model[];
   calls: LlmCall[];
   overview: Overview;
   detailed: boolean;
@@ -36,6 +37,7 @@ const savedTheme = (): ThemeId => {
 
 let snapshot: AppSnapshot = {
   models: [],
+  providerModels: [],
   calls: [],
   overview: {
     metrics: {
@@ -100,8 +102,9 @@ export const appStore = {
   async refresh() {
     update({ busy: true, error: null });
     try {
-      const [models, calls, overview, settings, ports, pricing, cursorHarness, claudeHarness, codexHarness, pluginRuntime, plugins] = await Promise.all([
+      const [models, providerModels, calls, overview, settings, ports, pricing, cursorHarness, claudeHarness, codexHarness, pluginRuntime, plugins] = await Promise.all([
         api.models(),
+        api.providerModels(),
         api.calls(),
         api.overview(),
         api.observability(),
@@ -113,7 +116,7 @@ export const appStore = {
         api.pluginRuntime(),
         api.plugins(),
       ]);
-      update({ models, calls, overview, detailed: settings.detailed, ports, pricing, cursorHarness, claudeHarness, codexHarness, pluginRuntime, plugins });
+      update({ models, providerModels, calls, overview, detailed: settings.detailed, ports, pricing, cursorHarness, claudeHarness, codexHarness, pluginRuntime, plugins });
     } catch (cause) {
       update({ error: cause instanceof Error ? cause.message : String(cause) });
     } finally {
@@ -233,6 +236,41 @@ export const appStore = {
     try { update({ codexHarness: await api.setCodexEnabled(enabled, terminateProcess) }); }
     catch (cause) { update({ error: cause instanceof Error ? cause.message : String(cause) }); }
     finally { update({ cursorBusy: false }); }
+  },
+  async createProviderModels(models: ModelInput[]) {
+    update({ cursorBusy: true, error: null });
+    try {
+      const created = await api.createProviderModels(models);
+      await appStore.refresh();
+      return created;
+    } catch (cause) {
+      update({ error: cause instanceof Error ? cause.message : String(cause) });
+      return null;
+    } finally { update({ cursorBusy: false }); }
+  },
+  async saveProviderModels(updates: { hash: string; model: ModelInput }[], creates: ModelInput[], deletes: string[]) {
+    update({ cursorBusy: true, error: null });
+    try {
+      for (const hash of deletes) await api.deleteProviderModel(hash);
+      for (const { hash, model } of updates) await api.updateProviderModel(hash, model);
+      if (creates.length) await api.createProviderModels(creates);
+      await appStore.refresh();
+      return true;
+    } catch (cause) {
+      update({ error: cause instanceof Error ? cause.message : String(cause) });
+      return false;
+    } finally { update({ cursorBusy: false }); }
+  },
+  async deleteProviderModels(hashes: string[]) {
+    update({ cursorBusy: true, error: null });
+    try {
+      for (const hash of hashes) await api.deleteProviderModel(hash);
+      await appStore.refresh();
+      return true;
+    } catch (cause) {
+      update({ error: cause instanceof Error ? cause.message : String(cause) });
+      return false;
+    } finally { update({ cursorBusy: false }); }
   },
   async createModels(models: ModelInput[]) {
     update({ cursorBusy: true, error: null });

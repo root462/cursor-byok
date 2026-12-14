@@ -200,6 +200,8 @@ export function installDemoApi() {
     if (/^\/models\/[^/]+\/test\/[^/]+$/.test(path) || /^\/models\/[^/]+$/.test(path)) {
       return method === "DELETE" ? empty() : json(models[0]);
     }
+    if (path === "/harness/provider/models" && method === "GET") return json(models);
+    if (path === "/harness/provider/models" && method === "POST") return json(models);
     if (path === "/overview") return json(createOverview(url.searchParams));
     if (path === "/llm-calls") return json(calls);
     if (path.startsWith("/llm-calls/")) return json(createCallDetail(path.slice("/llm-calls/".length)));

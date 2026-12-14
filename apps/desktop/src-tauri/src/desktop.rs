@@ -483,7 +483,8 @@ pub fn run() -> ExitCode {
                 tauri_plugin_autostart::MacosLauncher::LaunchAgent,
                 Some(vec![AUTOSTART_ARG]),
             ))?;
-            let config = Config::desktop()?;
+            let mut config = Config::desktop()?;
+            config.app_version = env!("CARGO_PKG_VERSION").into();
             #[cfg(dev)]
             let config = {
                 let mut config = config;

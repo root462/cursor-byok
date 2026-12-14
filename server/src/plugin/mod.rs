@@ -2,10 +2,12 @@
 mod asset;
 mod builtin;
 mod catalog;
+mod community;
 mod data;
 mod definition;
 mod descriptor;
 mod installation;
+mod installer;
 mod manifest;
 mod oauth_callback;
 mod protocol;
@@ -15,6 +17,7 @@ mod state;
 mod wire;
 mod worker;
 
+pub use community::CommunityPlugin;
 pub use descriptor::{
     parse_model_id, PluginDescriptor, PluginModelDescriptor, PluginProviderDescriptor,
     PluginResourceDescriptor, PluginResourceView, ADAPTER_ID_PREFIX,

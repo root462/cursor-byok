@@ -501,12 +501,23 @@ mod tests {
             .await
             .unwrap();
 
+            let balance_history_table_exists: i64 = sqlx::query_scalar(
+                "SELECT EXISTS(
+                    SELECT 1 FROM sqlite_master
+                    WHERE type = 'table' AND name = 'provider_balance_history'
+                 )",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+
             assert_eq!(checksum_after, checksum_before);
-            assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+            assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
             assert_eq!(checkpoint_table_exists, 1);
             assert_eq!(argument_error_column_exists, 1);
             assert_eq!(client_models_table_exists, 1);
             assert_eq!(prompt_templates_table_exists, 1);
+            assert_eq!(balance_history_table_exists, 1);
         }
     }
 
@@ -522,7 +533,7 @@ mod tests {
 
         sqlx::query(
             "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time)
-             VALUES (12, 'abandoned future migration', 1, X'1234', 1000)",
+             VALUES (14, 'abandoned future migration', 1, X'1234', 1000)",
         )
         .execute(&pool)
         .await
@@ -535,7 +546,7 @@ mod tests {
                 .fetch_all(&pool)
                 .await
                 .unwrap();
-        assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+        assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
     }
 
     #[test]

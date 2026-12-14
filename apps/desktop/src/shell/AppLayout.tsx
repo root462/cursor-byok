@@ -9,10 +9,16 @@ import { PageLayout } from "./layout/PageLayout";
 import { Card } from "../shared/ui/Card";
 import { Icon } from "../shared/ui/Icon";
 import {
+  chevronDownIcon,
+  chevronRightIcon,
   menuCallsIcon,
   menuOverviewIcon,
-  menuPluginsIcon,
+  menuPluginBuiltinIcon,
+  menuPluginDiscoverIcon,
+  menuPluginInstalledIcon,
+  menuProvidersIcon,
   menuSettingsIcon,
+  menuSummaryIcon,
 } from "../shared/ui/icons";
 import { VirtualList } from "../shared/virtual/VirtualList";
 import { useAppStore } from "../shared/store/appStore";
@@ -24,12 +30,24 @@ import { ActiveRouteContext } from "./ActiveRouteContext";
 import { ModelDragProvider, useModelDrag } from "../features/models/ModelDrag";
 import { modelClients, type ModelClient } from "../features/models/modelCopy";
 
-type MenuItemPage = { kind: "page"; path: string; label: string; icon: IconifyIcon | string; client?: ModelClient };
+type MenuItemPage = { kind: "page"; path: string; label: string; icon: IconifyIcon | string; client?: ModelClient; nested?: boolean };
 type MenuItem =
   | MenuItemPage
-  | { kind: "group"; label: string };
+  | { kind: "group"; label: string; toggle?: { expanded: boolean; onToggle: () => void } };
 
-const keptAlivePages = ["/", "/calls", "/settings", "/harness/cursor", "/harness/claude", "/harness/codex", "/plugins"];
+const keptAlivePages = [
+  "/",
+  "/calls",
+  "/settings",
+  "/summary",
+  "/providers",
+  "/harness/cursor",
+  "/harness/claude",
+  "/harness/codex",
+  "/plugins/builtin",
+  "/plugins/discover",
+  "/plugins/installed",
+];
 
 function NavigationRow({
   item,
@@ -66,7 +84,7 @@ function NavigationRow({
   };
 
   return (
-    <div className={styles.navigationRow} key={item.path}>
+    <div className={`${styles.navigationRow} ${item.nested ? styles.navigationRowNested : ""}`} key={item.path}>
       <NavLink
         to={item.path}
         end={item.path === "/"}
@@ -150,15 +168,31 @@ function AppLayoutContent() {
   const activePillScrollFrameRef = useRef<number | null>(null);
   const [leftActionTarget, setLeftActionTarget] = useState<HTMLDivElement | null>(null);
   const [rightActionTarget, setRightActionTarget] = useState<HTMLDivElement | null>(null);
+  const [pluginsExpanded, setPluginsExpanded] = useState(true);
+  const pluginItems: MenuItemPage[] = pluginsExpanded
+    ? [
+        { kind: "page", path: "/plugins/builtin", label: t("内置"), icon: menuPluginBuiltinIcon, nested: true },
+        { kind: "page", path: "/plugins/discover", label: t("发现"), icon: menuPluginDiscoverIcon, nested: true },
+        { kind: "page", path: "/plugins/installed", label: t("已安装"), icon: menuPluginInstalledIcon, nested: true },
+      ]
+    : [];
   const menuItems: MenuItem[] = [
     { kind: "page", path: "/", label: t("驾驶舱"), icon: menuOverviewIcon },
     { kind: "page", path: "/calls", label: t("调用详细"), icon: menuCallsIcon },
+    { kind: "group", label: t("模型") },
+    { kind: "page", path: "/summary", label: t("概要"), icon: menuSummaryIcon },
+    { kind: "page", path: "/providers", label: t("供应商"), icon: menuProvidersIcon },
     { kind: "group", label: t("模型配置") },
     { kind: "page", path: "/harness/cursor", label: "Grok Build", icon: cursorIconUrl, client: "cursor" },
     { kind: "page", path: "/harness/claude", label: modelClients.claude, icon: claudeIconUrl, client: "claude" },
     { kind: "page", path: "/harness/codex", label: modelClients.codex, icon: codexIconUrl, client: "codex" },
+    {
+      kind: "group",
+      label: t("插件"),
+      toggle: { expanded: pluginsExpanded, onToggle: () => setPluginsExpanded((expanded) => !expanded) },
+    },
+    ...pluginItems,
     { kind: "group", label: t("设置") },
-    { kind: "page", path: "/plugins", label: t("插件配置"), icon: menuPluginsIcon },
     { kind: "page", path: "/settings", label: t("系统设置"), icon: menuSettingsIcon },
   ];
 
@@ -302,7 +336,19 @@ function AppLayoutContent() {
           className={`${styles.navigationList} scroll-shadow-bottom`}
         >
           {(item) => item.kind === "group"
-          ? <div className={styles.navigationGroup} key={`group-${item.label}`}>{item.label}</div>
+          ? <div className={styles.navigationGroup} key={`group-${item.label}`}>
+              {item.toggle ? (
+                <button
+                  type="button"
+                  className={styles.navigationGroupToggle}
+                  aria-expanded={item.toggle.expanded}
+                  onClick={item.toggle.onToggle}
+                >
+                  <span>{item.label}</span>
+                  <Icon icon={item.toggle.expanded ? chevronDownIcon : chevronRightIcon} size="1em" />
+                </button>
+              ) : item.label}
+            </div>
           : <NavigationRow
               key={item.path}
               item={item}

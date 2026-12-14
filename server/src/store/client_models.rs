@@ -1,4 +1,4 @@
-//! Persists client-isolated model configurations (Claude CLI, Codex Desktop).
+//! Persists scoped model configurations: the provider catalog and isolated client copies (Claude CLI, Codex Desktop).
 use std::collections::HashSet;
 
 use sqlx::{Sqlite, Transaction};
@@ -404,5 +404,36 @@ mod tests {
 
         let _ = cursor_model;
         let _ = codex_model;
+    }
+
+    #[tokio::test]
+    async fn provider_catalog_is_isolated_from_clients_and_global_models() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = Store::connect(&format!(
+            "sqlite://{}",
+            directory.path().join("test.db").display()
+        ))
+        .await
+        .unwrap();
+
+        store
+            .create_model(&sample_model("Grok Build Model"))
+            .await
+            .unwrap();
+        store
+            .create_client_model("provider", &sample_model("Catalog Model"))
+            .await
+            .unwrap();
+        store
+            .create_client_model("claude", &sample_model("Claude Model"))
+            .await
+            .unwrap();
+
+        let catalog = store.client_models("provider").await.unwrap();
+        assert_eq!(catalog.len(), 1);
+        assert_eq!(catalog[0].display_name, "Catalog Model");
+        assert_eq!(store.models().await.unwrap().len(), 1);
+        assert_eq!(store.client_models("claude").await.unwrap().len(), 1);
+        assert!(store.client_models("codex").await.unwrap().is_empty());
     }
 }

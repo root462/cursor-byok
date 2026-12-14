@@ -9,7 +9,8 @@ use tokio::sync::{Mutex, RwLock};
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    catalog::{PluginCatalog, PluginEntry},
+    catalog::{validate_definition, PluginCatalog, PluginEntry},
+    community::{self, CommunityPlugin},
     data::PluginDataStore,
     descriptor::{
         parse_model_id, PluginDescriptor, PluginModelDescriptor, PluginProviderDescriptor,
@@ -17,6 +18,7 @@ use super::{
         ResourceActionResult, ResourceDefinition, ResourcePresentation, OAUTH2_ADD_METHOD,
         OAUTH2_AUTHORIZATION_CODE_ADD_METHOD,
     },
+    installer,
     oauth_callback::{self, CallbackHandle, CallbackOutcome, CallbackRequest},
     runtime::PluginRuntime,
     state::{now_ms, PluginStateStore, ResourceDraft, ResourcePatch, ResourceRecord, StoredModel},
@@ -47,6 +49,7 @@ struct RegistryInner {
     entries: RwLock<Option<Vec<PluginEntry>>>,
     workers: Mutex<HashMap<String, Arc<PluginWorker>>>,
     oauth_sessions: Mutex<HashMap<String, OAuthSession>>,
+    community_installs: Mutex<()>,
 }
 
 struct OAuthSession {
@@ -144,6 +147,7 @@ impl PluginRegistry {
                 entries: RwLock::new(None),
                 workers: Mutex::new(HashMap::new()),
                 oauth_sessions: Mutex::new(HashMap::new()),
+                community_installs: Mutex::new(()),
             }),
         })
     }
@@ -171,6 +175,62 @@ impl PluginRegistry {
             plugins.push(self.descriptor(&entry, &executable).await);
         }
         plugins
+    }
+
+    /// 社区仓库中的插件，并与本地已安装版本合并。
+    pub async fn community_plugins(&self) -> Result<Vec<CommunityPlugin>> {
+        let document = community::fetch(&self.inner.store).await?;
+        let installed: HashMap<String, String> = self
+            .inner
+            .catalog
+            .manifests()
+            .into_iter()
+            .map(|(manifest, _)| (manifest.id, manifest.version))
+            .collect();
+        let app_version = self.inner.catalog.app_version();
+        Ok(document
+            .plugins
+            .into_iter()
+            .map(|plugin| {
+                let installed_version = installed.get(&plugin.id).cloned();
+                community::installed_view(&plugin, installed_version, app_version)
+            })
+            .collect())
+    }
+
+    /// 从社区仓库安装或更新一个插件，完成后立即刷新插件目录。
+    pub async fn install_community_plugin(
+        &self,
+        plugin_id: &str,
+        version: Option<&str>,
+    ) -> Result<PluginDescriptor> {
+        let _guard = self.inner.community_installs.lock().await;
+        let executable = self.executable()?;
+        let document = community::fetch(&self.inner.store).await?;
+        let plugin = document
+            .plugins
+            .iter()
+            .find(|plugin| plugin.id == plugin_id)
+            .ok_or_else(|| Error::RunNotFound(format!("community plugin {plugin_id}")))?;
+        let selected =
+            community::select_version(plugin, version, self.inner.catalog.app_version())?;
+        let staged =
+            installer::stage(&self.inner.store, plugin_id, &selected.version, selected).await?;
+        let definition = self
+            .inner
+            .catalog
+            .loader()
+            .load(&executable, staged.source(), &staged.entry())
+            .await?;
+        validate_definition(plugin_id, &definition)?;
+        if let Some(worker) = self.inner.workers.lock().await.remove(plugin_id) {
+            worker.stop().await;
+        }
+        staged.commit().await?;
+        *self.inner.entries.write().await = None;
+        self.inner.workers.lock().await.clear();
+        let entry = self.find_entry(&executable, plugin_id).await?;
+        Ok(self.descriptor(&entry, &executable).await)
     }
 
     /// 已满足调用条件的全部插件模型;每个模型独立进入 Cursor 目录。

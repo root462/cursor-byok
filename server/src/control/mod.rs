@@ -7,6 +7,7 @@ mod harness;
 mod models;
 mod overview;
 mod plugins;
+mod provider_summary;
 pub(crate) mod remote;
 mod service;
 mod settings;
@@ -127,6 +128,10 @@ pub fn api_router(service: ControlService) -> Router {
         .route("/__byok-api__/api/models/order", put(models::reorder))
         .route("/__byok-api__/api/overview", get(overview::get))
         .route(
+            "/__byok-api__/api/providers/summary",
+            post(provider_summary::summary),
+        )
+        .route(
             "/__byok-api__/api/models/{model_hash}",
             put(models::update).delete(models::remove),
         )
@@ -137,6 +142,14 @@ pub fn api_router(service: ControlService) -> Router {
         .route("/__byok-api__/api/llm-calls", get(calls::list))
         .route("/__byok-api__/api/llm-calls/{call_id}", get(calls::detail))
         .route("/__byok-api__/api/plugins", get(plugins::list))
+        .route(
+            "/__byok-api__/api/plugins/community",
+            get(plugins::community),
+        )
+        .route(
+            "/__byok-api__/api/plugins/community/install",
+            post(plugins::install_community),
+        )
         .route(
             "/__byok-api__/api/plugins/runtime",
             get(plugins::runtime_status)

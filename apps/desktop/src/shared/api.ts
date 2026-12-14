@@ -64,6 +64,33 @@ export interface ModelDiscoveryInput {
   custom_headers: Record<string, string>;
 }
 
+export interface ProviderSummaryQuery {
+  vendorId: string;
+  modelHash: string;
+}
+
+export interface ProviderBalanceAmount {
+  currency: string;
+  amount: number;
+}
+
+export interface ProviderBalanceHistoryPoint {
+  currency: string;
+  amount: number;
+  recordedAtMs: number;
+}
+
+export type ProviderBalanceStatus = "ok" | "unsupported" | "missing_key" | "error";
+
+export interface ProviderBalance {
+  vendorId: string;
+  status: ProviderBalanceStatus;
+  balances: ProviderBalanceAmount[];
+  history: ProviderBalanceHistoryPoint[];
+  error: string | null;
+  updatedAtMs: number;
+}
+
 export interface LegacyModelImportPreviewItem {
   model_hash: string;
   display_name: string;
@@ -469,6 +496,19 @@ export interface PluginDescriptor {
   resources: PluginResourceDescriptor[];
 }
 
+export interface CommunityPlugin {
+  id: string;
+  name: string;
+  summary: PluginLocalizedText | null;
+  author: string | null;
+  license: string | null;
+  homepage: string | null;
+  installedVersion: string | null;
+  latestVersion: string | null;
+  latestMinAppVersion: string | null;
+  updateAvailable: boolean;
+}
+
 export interface PluginOAuthBegin {
   sessionId: string;
   userCode: string | null;
@@ -667,6 +707,11 @@ export const api = {
   deleteModel: (hash: string) => request<void>(`/models/${hash}`, { method: "DELETE" }),
   testModel: (hash: string, testId: string, signal?: AbortSignal) => request<ModelConnectivityResult>(`/models/${encodeURIComponent(hash)}/test/${encodeURIComponent(testId)}`, { method: "POST", signal }),
   cancelModelTest: (hash: string, testId: string) => request<void>(`/models/${encodeURIComponent(hash)}/test/${encodeURIComponent(testId)}`, { method: "DELETE" }),
+  providerModels: () => request<Model[]>("/harness/provider/models"),
+  providerSummary: (items: ProviderSummaryQuery[]) => request<ProviderBalance[]>("/providers/summary", { method: "POST", body: JSON.stringify({ items }) }),
+  createProviderModels: (models: ModelInput[]) => request<Model[]>("/harness/provider/models", { method: "POST", body: JSON.stringify({ models }) }),
+  updateProviderModel: (hash: string, model: ModelInput) => request<Model>(`/harness/provider/models/${encodeURIComponent(hash)}`, { method: "PUT", body: JSON.stringify(model) }),
+  deleteProviderModel: (hash: string) => request<void>(`/harness/provider/models/${encodeURIComponent(hash)}`, { method: "DELETE" }),
   clientModels: (client: "claude" | "codex") => request<Model[]>(`/harness/${client}/models`),
   createClientModels: (client: "claude" | "codex", models: ModelInput[]) => request<Model[]>(`/harness/${client}/models`, { method: "POST", body: JSON.stringify({ models }) }),
   reorderClientModels: (client: "claude" | "codex", modelHashes: string[]) => request<Model[]>(`/harness/${client}/models/order`, { method: "PUT", body: JSON.stringify({ model_hashes: modelHashes }) }),
@@ -707,6 +752,8 @@ export const api = {
   cursorRuntimeStatus: () => request<CursorRuntimeStatus>("/harness/cursor/runtime-status", { signal: AbortSignal.timeout(5_000) }),
   initializeCursorCa: () => request<CursorHarnessStatus>("/harness/cursor/ca/initialize", { method: "POST" }),
   plugins: () => request<PluginDescriptor[]>("/plugins"),
+  communityPlugins: () => request<CommunityPlugin[]>("/plugins/community"),
+  installCommunityPlugin: (id: string, version?: string) => request<PluginDescriptor>("/plugins/community/install", { method: "POST", body: JSON.stringify({ id, ...(version ? { version } : {}) }) }),
   pluginOAuthBegin: (pluginId: string, resourceType: string, methodId: string) => request<PluginOAuthBegin>(`/plugins/${encodeURIComponent(pluginId)}/resources/${encodeURIComponent(resourceType)}/add/${encodeURIComponent(methodId)}/begin`, { method: "POST" }),
   pluginOAuthPoll: (sessionId: string, signal?: AbortSignal) => request<PluginOAuthPoll>(`/plugins/oauth/${encodeURIComponent(sessionId)}/poll`, { method: "POST", signal }),
   importPluginResources: (pluginId: string, resourceType: string, files: PluginImportFile[]) => request<PluginImportResult>(`/plugins/${encodeURIComponent(pluginId)}/resources/${encodeURIComponent(resourceType)}/import`, { method: "POST", body: JSON.stringify(files) }),

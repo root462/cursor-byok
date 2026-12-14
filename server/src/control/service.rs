@@ -1,6 +1,6 @@
 //! Implements control API routing and shared state.
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, HashMap},
     sync::{Arc, Mutex},
     time::Instant,
 };
@@ -21,12 +21,14 @@ use crate::{
         ModelRequest, ModelSpec, ModelType, Overview, ProjectedContent, ProjectedMessage,
         PromptSpec, ProviderType, Role, UsageClient,
     },
-    plugin::{PluginDescriptor, PluginRegistry, PluginRuntime, PluginRuntimeStatus},
+    plugin::{
+        CommunityPlugin, PluginDescriptor, PluginRegistry, PluginRuntime, PluginRuntimeStatus,
+    },
     provider::{is_valid_response_event, ModelEvent, Provider},
     store::{
         billable_input_tokens, CommitSettings, DesktopSettings, ExternalApiSettings, PortSettings,
-        ProxySettings, ProxySettingsInput, StatisticsStorage, Store, TabSettings,
-        TokenPricingSettings,
+        ProviderBalanceSnapshot, ProxySettings, ProxySettingsInput, StatisticsStorage, Store,
+        TabSettings, TokenPricingSettings,
     },
     Error, Result,
 };
@@ -294,6 +296,20 @@ impl ControlService {
         self.plugins.plugins().await
     }
 
+    pub async fn community_plugins(&self) -> Result<Vec<CommunityPlugin>> {
+        self.plugins.community_plugins().await
+    }
+
+    pub async fn install_community_plugin(
+        &self,
+        plugin_id: &str,
+        version: Option<&str>,
+    ) -> Result<PluginDescriptor> {
+        self.plugins
+            .install_community_plugin(plugin_id, version)
+            .await
+    }
+
     pub async fn plugin_oauth_begin(
         &self,
         plugin_id: &str,
@@ -403,6 +419,64 @@ impl ControlService {
 
     pub async fn models(&self) -> Result<Vec<ModelConfig>> {
         self.store.models().await
+    }
+
+    pub async fn provider_balances(
+        &self,
+        queries: &[super::provider_summary::ProviderSummaryQuery],
+    ) -> Result<Vec<super::provider_summary::ProviderBalance>> {
+        let models = self.store.models().await?;
+        let client = self.clients.default_client().await?;
+        let mut results = super::provider_summary::collect(&client, &models, queries).await?;
+
+        let snapshots: Vec<ProviderBalanceSnapshot> = results
+            .iter()
+            .filter(|result| matches!(
+                result.status,
+                super::provider_summary::ProviderBalanceStatus::Ok
+            ))
+            .flat_map(|result| {
+                result.balances.iter().map(|balance| ProviderBalanceSnapshot {
+                    vendor_id: result.vendor_id.clone(),
+                    currency: balance.currency.clone(),
+                    amount: balance.amount,
+                    recorded_at_ms: result.updated_at_ms,
+                })
+            })
+            .collect();
+        if let Err(error) = self.store.record_provider_balance_snapshots(&snapshots).await {
+            tracing::warn!(%error, "failed to persist provider balance snapshots");
+        }
+
+        let vendor_ids: Vec<String> = queries.iter().map(|query| query.vendor_id.clone()).collect();
+        let cutoff_ms = super::provider_summary::now_ms() - super::provider_summary::HISTORY_WINDOW_MS;
+        let history = match self.store.provider_balance_history(&vendor_ids, cutoff_ms).await {
+            Ok(history) => history,
+            Err(error) => {
+                tracing::warn!(%error, "failed to load provider balance history");
+                Vec::new()
+            }
+        };
+        let mut by_vendor: HashMap<String, Vec<ProviderBalanceSnapshot>> = HashMap::new();
+        for snapshot in history {
+            by_vendor
+                .entry(snapshot.vendor_id.clone())
+                .or_default()
+                .push(snapshot);
+        }
+        for result in &mut results {
+            if let Some(points) = by_vendor.remove(&result.vendor_id) {
+                result.history = points
+                    .into_iter()
+                    .map(|point| super::provider_summary::BalanceHistoryPoint {
+                        currency: point.currency,
+                        amount: point.amount,
+                        recorded_at_ms: point.recorded_at_ms,
+                    })
+                    .collect();
+            }
+        }
+        Ok(results)
     }
 
     pub async fn overview(

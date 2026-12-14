@@ -28,15 +28,14 @@ export function CursorModelProvider({ children }: { children: ReactNode }) {
   return <ModelsReady.Provider value={models.length > 0}>{children}</ModelsReady.Provider>;
 }
 
-export function CursorModelGate({ busy, previewingImport, onAdd, onImport, children }: { busy: boolean; previewingImport: boolean; onAdd: () => void; onImport: () => void; children: ReactNode }) {
+export function CursorModelGate({ busy, onAdd, children }: { busy: boolean; onAdd: () => void; children: ReactNode }) {
   const ready = useContext(ModelsReady);
   if (ready) return children;
   return <div className={styles.gate}>
     <strong>{t("还没有可供 Grok Build 使用的模型")}</strong>
-    <span>{t("Grok Build 接管已生效；添加模型配置后即可使用 BYOK 模型。")}</span>
+    <span>{t("从供应商模型库选择模型后即可使用 BYOK 模型。")}</span>
     <div className={styles.gateActions}>
-      <button className={controls.primary} disabled={busy} onClick={onAdd}>{t("添加模型")}</button>
-      <button className={controls.secondary} disabled={busy} onClick={onImport}>{previewingImport ? t("读取中…") : t("导入旧版配置")}</button>
+      <button className={controls.primary} disabled={busy} onClick={onAdd}>{t("从供应商选择")}</button>
     </div>
   </div>;
 }

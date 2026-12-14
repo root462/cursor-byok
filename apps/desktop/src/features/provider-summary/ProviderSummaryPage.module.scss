@@ -1,0 +1,310 @@
+@use "../../styles/typography" as type;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 2px;
+}
+
+.error {
+  padding: 10px 12px;
+  color: var(--vscode-errorForeground);
+  background: color-mix(in srgb, var(--vscode-errorForeground) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--vscode-errorForeground) 24%, transparent);
+  border-radius: 10px;
+  font-size: type.$font-size-xs;
+  overflow-wrap: anywhere;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 340px);
+  gap: 14px;
+  align-items: start;
+}
+
+.card {
+  --liquid-radius: 18px;
+  --liquid-bg: rgb(255 255 255 / 0.24);
+  --liquid-border: rgb(255 255 255 / 0.46);
+
+  align-items: stretch;
+  justify-content: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 164px;
+  padding: 18px;
+  border-radius: 18px;
+  transition: --liquid-bg 160ms ease, transform 160ms ease;
+
+  &:hover {
+    --liquid-bg: rgb(255 255 255 / 0.30);
+  }
+}
+
+.cardExpanded {
+  grid-column: 1 / -1;
+}
+
+.toolbarIcon {
+  border-radius: 999px;
+}
+
+.cardHeader {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--vscode-focusBorder);
+    outline-offset: 4px;
+    border-radius: 8px;
+  }
+}
+
+.identity {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.iconWell {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 48%);
+  border: 1px solid rgb(15 23 42 / 6%);
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 82%),
+    0 2px 6px -4px rgb(15 23 42 / 28%);
+}
+
+.identityText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.name {
+  overflow: hidden;
+  color: var(--vscode-foreground);
+  font-size: type.$font-size-lg;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modelCount {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-2xs;
+}
+
+.chevron {
+  flex: 0 0 auto;
+  padding: 4px;
+  color: var(--vscode-descriptionForeground);
+  border-radius: 999px;
+  transition: transform 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.cardHeader:hover .chevron {
+  color: var(--vscode-foreground);
+  background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent);
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.balanceRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 2px;
+}
+
+.balanceLabel {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+}
+
+.balanceValue {
+  color: var(--vscode-foreground);
+  font-size: 26px;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  &[data-muted] {
+    color: var(--vscode-descriptionForeground);
+    font-weight: 500;
+  }
+
+  &[data-error] {
+    color: var(--vscode-errorForeground);
+  }
+}
+
+.footer {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: auto;
+  padding-top: 12px;
+  color: var(--vscode-descriptionForeground);
+  border-top: 1px solid color-mix(in srgb, var(--vscode-foreground) 7%, transparent);
+  font-size: type.$font-size-2xs;
+
+  &[data-status="error"] {
+    color: var(--vscode-errorForeground);
+  }
+}
+
+.footerDot {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  background: color-mix(in srgb, var(--vscode-descriptionForeground) 45%, transparent);
+  border-radius: 50%;
+}
+
+.footer[data-status="ok"] .footerDot {
+  background: var(--vscode-testing-iconPassed, #73c991);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--vscode-testing-iconPassed, #73c991) 16%, transparent);
+}
+
+.footer[data-status="error"] .footerDot {
+  background: currentColor;
+}
+
+.footer[data-status="loading"] .footerDot {
+  background: var(--vscode-progressBar-background, #0e70c0);
+  animation: summary-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes summary-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.footerText {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.expandedContent {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: -4px;
+}
+
+.updatedText {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-2xs;
+}
+
+.trend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trendTitle {
+  color: var(--vscode-foreground);
+  font-size: type.$font-size-xs;
+  font-weight: 600;
+}
+
+.chartFrame {
+  width: 100%;
+  height: 188px;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.chartGrid {
+  stroke: color-mix(in srgb, var(--vscode-foreground) 9%, transparent);
+  stroke-width: 1;
+}
+
+.chartLine {
+  stroke: #3b82f6;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chartAxis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-2xs;
+  font-variant-numeric: tabular-nums;
+}
+
+.trendLegend {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-2xs;
+}
+
+.legendDot {
+  width: 8px;
+  height: 8px;
+  background: #3b82f6;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #3b82f6 16%, transparent);
+}
+
+.empty {
+  min-height: 250px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: var(--vscode-descriptionForeground);
+  text-align: center;
+  border: 1px dashed var(--vscode-sideBar-border);
+  border-radius: var(--oa-overlay-radius);
+
+  strong {
+    color: var(--vscode-foreground);
+    font-size: type.$font-size-base;
+  }
+
+  span {
+    max-width: 500px;
+    font-size: type.$font-size-xs;
+  }
+}

@@ -28,11 +28,11 @@ type CursorModelCardsProps = {
   testingModelHashes: Set<string>;
   testResults: Map<string, CursorModelTestState>;
   onTest: (model: Model) => void;
-  onEdit: (model: Model) => void;
-  onDuplicate: (model: Model) => void;
+  onEdit?: (model: Model) => void;
+  onDuplicate?: (model: Model) => void;
   onDelete: (model: Model) => void;
   onReorder: (modelHashes: string[]) => void;
-  onGroupSettings: (group: CursorModelGroup) => void;
+  onGroupSettings?: (group: CursorModelGroup) => void;
 };
 
 type ModelGridProps = Omit<CursorModelCardsProps, "grouping" | "onGroupSettings">;
@@ -60,7 +60,7 @@ export function CursorModelCards(props: CursorModelCardsProps) {
         label={group.label}
         icon={group.icon}
         defaultOpen={false}
-        onSettings={props.grouping === "provider" ? () => props.onGroupSettings(group) : undefined}
+        onSettings={props.grouping === "provider" && props.onGroupSettings ? () => props.onGroupSettings!(group) : undefined}
       >
         <SortableModelList client={props.client} models={group.models} disabled={props.disabled} className={styles.modelList} itemClassName={styles.modelRow}>
           {group.models.map((model) => <ModelListRow
@@ -70,8 +70,8 @@ export function CursorModelCards(props: CursorModelCardsProps) {
             testing={props.testingModelHashes.has(model.model_hash)}
             result={props.testResults.get(model.model_hash)}
             onTest={() => props.onTest(model)}
-            onEdit={() => props.onEdit(model)}
-            onDuplicate={() => props.onDuplicate(model)}
+            onEdit={props.onEdit ? () => props.onEdit!(model) : undefined}
+            onDuplicate={props.onDuplicate ? () => props.onDuplicate!(model) : undefined}
             onDelete={() => props.onDelete(model)}
           />)}
         </SortableModelList>
@@ -131,8 +131,8 @@ function ModelListRow({
   testing: boolean;
   result: CursorModelTestState | undefined;
   onTest: () => void;
-  onEdit: () => void;
-  onDuplicate: () => void;
+  onEdit?: () => void;
+  onDuplicate?: () => void;
   onDelete: () => void;
 }) {
   const brand = resolveModelBrandIcon(model);
@@ -149,8 +149,8 @@ function ModelListRow({
     <CursorModelTestResult compact state={result} note={model.tooltip_data} testing={testing} />
     <div className={styles.modelCardActions}>
       <TruncatedButton size="small" disabled={disabled && !testing} label={testing ? t("取消测试") : t("测试")} onClick={onTest} />
-      <TruncatedButton size="small" disabled={disabled} label={t("编辑")} onClick={onEdit} />
-      <TruncatedButton size="small" disabled={disabled} label={t("复制")} onClick={onDuplicate} />
+      {onEdit && <TruncatedButton size="small" disabled={disabled} label={t("编辑")} onClick={onEdit} />}
+      {onDuplicate && <TruncatedButton size="small" disabled={disabled} label={t("复制")} onClick={onDuplicate} />}
       <TruncatedButton size="small" className={styles.deleteButton} disabled={disabled} label={t("删除")} onClick={onDelete} />
     </div>
   </div>;
@@ -198,8 +198,8 @@ function ModelGrid({
           </div>
           <div className={styles.modelCardActions}>
             <TruncatedButton size="small" disabled={disabled && !testing} label={testing ? t("取消测试") : t("测试")} onClick={() => onTest(model)} />
-            <TruncatedButton size="small" disabled={disabled} label={t("编辑")} onClick={() => onEdit(model)} />
-            <TruncatedButton size="small" disabled={disabled} label={t("复制")} onClick={() => onDuplicate(model)} />
+            {onEdit && <TruncatedButton size="small" disabled={disabled} label={t("编辑")} onClick={() => onEdit(model)} />}
+            {onDuplicate && <TruncatedButton size="small" disabled={disabled} label={t("复制")} onClick={() => onDuplicate(model)} />}
             <TruncatedButton size="small" className={styles.deleteButton} disabled={disabled} label={t("删除")} onClick={() => onDelete(model)} />
           </div>
         </div>
